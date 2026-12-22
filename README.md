@@ -5,4 +5,4 @@
 4. `npm install && npm run dev`
 5. Test with two accounts in two different browsers.
 
-Note: presence and typing use public Realtime channels. Before launch, move them to private channels with Realtime Authorization.
+Upgrade: also run `upgrade.sql` once in the SQL Editor (after `supabase.sql`). In Supabase Realtime settings, leave public access on, because the live-update channel is public (database rules still apply).

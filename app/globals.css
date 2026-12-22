@@ -1,6 +1,8 @@
+@import url("https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Sora:wght@400;600;800&display=swap");
 @tailwind base; @tailwind components; @tailwind utilities;
-body{background:radial-gradient(at 20% 0,#24145c,transparent 55%),radial-gradient(at 90% 90%,#08305a,transparent 50%),#05061a;color:#e8eaff;min-height:100dvh;font-family:"Sora",system-ui,sans-serif}
-.glass{@apply rounded-3xl border border-white/10 bg-white/5 backdrop-blur-xl shadow-2xl}
-.btn{@apply inline-block rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 font-semibold transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-violet-500/40 disabled:opacity-50}
-.field{@apply w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 outline-none focus:border-cyan-400}
+body{background:radial-gradient(at 10% 0,#4a1668,transparent 50%),radial-gradient(at 100% 15%,#6b1745,transparent 40%),radial-gradient(at 75% 100%,#06505a,transparent 55%),#0d0a2b;background-attachment:fixed;color:#f3f0ff;min-height:100dvh;font-family:"Sora","Hind Siliguri",system-ui,sans-serif}
+.glass{@apply rounded-3xl border border-white/15 bg-white/[.06] backdrop-blur-2xl shadow-2xl shadow-black/40}
+.btn{@apply inline-block rounded-2xl bg-gradient-to-r from-pink-600 to-fuchsia-600 px-4 py-2 font-semibold transition hover:brightness-110 hover:shadow-lg hover:shadow-pink-500/40 disabled:opacity-50}
+.field{@apply w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-2 outline-none focus:border-amber-300}
+.icon{@apply grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-white/10 hover:bg-white/20 focus-within:ring-2}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

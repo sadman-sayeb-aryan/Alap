@@ -7,6 +7,7 @@ export default function Auth() {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMsg("");
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    if (mode === "signup" && (await db.rpc("username_free", { name: f.username.toLowerCase() })).data === false) { setBusy(false); return setMsg("Username already taken. Try another one."); }
     const r = mode === "signup" ? await db.auth.signUp({ email: f.email, password: f.password, options: { data: { username: f.username.toLowerCase() } } })
       : mode === "forgot" ? await db.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin + "/Alap/auth/?mode=reset" })
       : mode === "reset" ? await db.auth.updateUser({ password: f.password })

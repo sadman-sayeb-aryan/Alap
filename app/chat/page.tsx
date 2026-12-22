@@ -1,137 +1,223 @@
 "use client";
-import { motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
-type Member = { conversation_id: string; user_id: string; last_read_at: string; profiles: { username: string }; conversations: { title: string | null } };
-type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; url?: string };
+type Member = { conversation_id: string; user_id: string; last_read_at: string; profiles: { username: string }; conversations: { title: string | null; is_group: boolean } };
+type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; url?: string; reactions: { user_id: string; emoji: string }[] };
+type Friend = { user_id: string; friend_id: string; status: string; a: { username: string }; b: { username: string } };
+type Box = { id: string; body: string | null; at: string | null; unread: number };
+const urls = new Map<string, { url?: string; t: number }>();
+const clock = (d: string) => new Date(d).toLocaleTimeString([], { timeStyle: "short" });
+const Av = ({ n, on }: { n: string; on?: boolean }) => <span aria-hidden className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-full font-bold text-slate-950 ${["bg-amber-300", "bg-pink-400", "bg-teal-300", "bg-violet-300"][[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % 4]}`}>{n[0]?.toUpperCase()}{on && <i className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-slate-900 bg-green-400" />}</span>;
 
 export default function Chat() {
-  const [me, setMe] = useState(""), [myName, setName] = useState(""), [members, setMembers] = useState<Member[]>([]);
-  const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [q, setQ] = useState("");
-  const [text, setText] = useState(""), [reply, setReply] = useState<Msg>(), [edit, setEdit] = useState<Msg>();
-  const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true);
+  const [me, setMe] = useState(""), [myName, setName] = useState("");
+  const [members, setMembers] = useState<Member[]>([]), [box, setBox] = useState<Box[]>([]), [friends, setFriends] = useState<Friend[]>([]);
+  const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [tab, setTab] = useState<"chats" | "friends">("chats");
+  const [q, setQ] = useState(""), [find, setFind] = useState<string>(), [picking, setPicking] = useState(false), [picked, setPicked] = useState<string[]>([]);
+  const [text, setText] = useState(""), [file, setFile] = useState<File>(), [preview, setPreview] = useState("");
+  const [reply, setReply] = useState<Msg>(), [edit, setEdit] = useState<Msg>(), [sel, setSel] = useState(""), [sure, setSure] = useState("");
+  const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [fresh, setFresh] = useState(false);
   const [online, setOnline] = useState<{ id: string; name: string; typing: boolean }[]>([]);
-  const room = useRef<RealtimeChannel>(null), end = useRef<HTMLDivElement>(null), current = useRef("");
+  const room = useRef<RealtimeChannel | null>(null), list = useRef<HTMLDivElement>(null), bottom = useRef(true), current = useRef(""), timer = useRef<number>(undefined), seen = useRef("");
 
-  const loadMembers = useCallback(async () => {
-    const { data, error } = await db.from("members").select("conversation_id,user_id,last_read_at,profiles(username),conversations(title)");
-    if (error) setErr(error.message); else setMembers(data as unknown as Member[]);
-    setLoading(false);
+  const load = useCallback(async () => {
+    const [m, i, f] = await Promise.all([
+      db.from("members").select("conversation_id,user_id,last_read_at,profiles(username),conversations(title,is_group)"),
+      db.rpc("inbox"),
+      db.from("friends").select("user_id,friend_id,status,a:profiles!friends_user_id_fkey(username),b:profiles!friends_friend_id_fkey(username)")]);
+    const e = m.error || i.error || f.error; if (e) return setErr(e.message);
+    setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]);
   }, []);
   const loadMsgs = useCallback(async (id: string) => {
-    const { data, error } = await db.from("messages").select("*").eq("conversation_id", id).order("created_at", { ascending: false }).limit(100);
+    const { data, error } = await db.from("messages").select("*,reactions(user_id,emoji)").eq("conversation_id", id).order("created_at", { ascending: false }).limit(100);
     if (error) return setErr(error.message);
-    const list = await Promise.all((data as Msg[]).reverse().map(async m => m.file_path ? { ...m, url: (await db.storage.from("media").createSignedUrl(m.file_path, 3600, { download: false })).data?.signedUrl } : m));
-    if (current.current === id) setMsgs(list);
+    const out = await Promise.all((data as Msg[]).reverse().map(async m => {
+      if (!m.file_path) return m;
+      let c = urls.get(m.file_path);
+      if (!c || Date.now() - c.t > 3e6) urls.set(m.file_path, c = { url: (await db.storage.from("media").createSignedUrl(m.file_path, 3600)).data?.signedUrl, t: Date.now() });
+      return { ...m, url: c.url };
+    }));
+    if (current.current === id) setMsgs(out);
   }, []);
 
   useEffect(() => {
-    db.auth.getUser().then(async ({ data }) => {
+    db.auth.getUser().then(({ data }) => {
       if (!data.user) return void (location.href = "/Alap/auth/");
-      setMe(data.user.id); setName(data.user.user_metadata.username); loadMembers();
+      setMe(data.user.id); setName(data.user.user_metadata.username); load();
     });
-  }, [loadMembers]);
-
+    const back = () => setActive("");
+    addEventListener("popstate", back); return () => removeEventListener("popstate", back);
+  }, [load]);
   useEffect(() => {
     if (!me) return;
-    current.current = active; setMsgs([]); setReply(undefined); setEdit(undefined); setText("");
-    if (active) loadMsgs(active);
-    const changes = db.channel("db")
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => { if (current.current) loadMsgs(current.current); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "members" }, loadMembers).subscribe();
-    const ch = db.channel("room:" + (active || "lobby"), { config: { presence: { key: me } } });
-    ch.on("presence", { event: "sync" }, () => setOnline(Object.entries(ch.presenceState<{ name: string; typing: boolean }>()).map(([id, v]) => ({ id, ...v[v.length - 1] }))))
-      .subscribe(s => { if (s === "SUBSCRIBED") ch.track({ name: myName, typing: false }); });
-    room.current = ch;
-    return () => { db.removeChannel(changes); db.removeChannel(ch); setOnline([]); };
-  }, [me, myName, active, loadMsgs, loadMembers]);
-
+    const ch = db.channel("db:" + crypto.randomUUID());
+    for (const table of ["messages", "members", "friends", "reactions"])
+      ch.on("postgres_changes", { event: "*", schema: "public", table }, () => { load(); if (current.current) loadMsgs(current.current); });
+    ch.subscribe();
+    return () => { db.removeChannel(ch); };
+  }, [me, load, loadMsgs]);
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: "smooth" });
-    const last = msgs.filter(m => m.sender_id !== me).at(-1);
+    current.current = active; bottom.current = true; seen.current = "";
+    setMsgs([]); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false);
+    if (!me || !active) return;
+    loadMsgs(active);
+    const ch = db.channel("room:" + active, { config: { private: true, presence: { key: me } } });
+    ch.on("presence", { event: "sync" }, () => setOnline(Object.entries(ch.presenceState<{ name: string; typing: boolean }>()).map(([id, v]) => ({ id, ...v[v.length - 1] }))));
+    db.realtime.setAuth().then(() => ch.subscribe(s => { if (s === "SUBSCRIBED") ch.track({ name: myName, typing: false }); }));
+    room.current = ch;
+    return () => { clearTimeout(timer.current); db.removeChannel(ch); room.current = null; setOnline([]); };
+  }, [me, myName, active, loadMsgs]);
+  useEffect(() => {
+    const last = msgs.at(-1); if (!last) return;
+    if (last.id !== seen.current) {
+      if (bottom.current || last.sender_id === me) requestAnimationFrame(() => list.current?.scrollTo({ top: list.current.scrollHeight }));
+      else setFresh(true);
+      if (seen.current && last.sender_id !== me && document.hidden && window.Notification?.permission === "granted") try { new Notification("Alap: new message", { body: last.body || last.file_name || "" }); } catch {}
+      seen.current = last.id;
+    }
     const mine = members.find(m => m.user_id === me && m.conversation_id === active);
-    if (last && mine && new Date(last.created_at) > new Date(mine.last_read_at))
-      db.from("members").update({ last_read_at: last.created_at }).match({ conversation_id: active, user_id: me }).then(loadMembers);
-  }, [msgs, members, me, active, loadMembers]);
+    if (mine && !document.hidden && last.sender_id !== me && new Date(last.created_at) > new Date(mine.last_read_at))
+      db.from("members").update({ last_read_at: last.created_at }).match({ conversation_id: active, user_id: me }).then(load);
+  }, [msgs, members, me, active, load]);
+  useEffect(() => {
+    if (!file) return setPreview("");
+    const u = URL.createObjectURL(file); setPreview(u); return () => URL.revokeObjectURL(u);
+  }, [file]);
 
-  const nameOf = (id: string) => members.find(m => m.user_id === id)?.profiles.username ?? "";
-  const label = (id: string) => { const all = members.filter(m => m.conversation_id === id); return all[0]?.conversations.title || all.filter(m => m.user_id !== me).map(m => m.profiles.username).join(", "); };
-  const chats = [...new Set(members.map(m => m.conversation_id))].filter(id => label(id).toLowerCase().includes(q.toLowerCase()));
+  const nameOf = (id: string) => members.find(m => m.user_id === id)?.profiles.username ?? "Former member";
+  const inChat = (id: string) => members.filter(m => m.conversation_id === id);
+  const label = (id: string) => inChat(id)[0]?.conversations.title || inChat(id).filter(m => m.user_id !== me).map(m => m.profiles.username).join(", ") || "Empty chat";
+  const chats = [...box].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).filter(c => label(c.id).toLowerCase().includes(q.toLowerCase()));
+  const pals = friends.map(f => { const sent = f.user_id === me; return { name: (sent ? f.b : f.a).username, status: f.status, sent }; });
+  const typing = online.filter(o => o.typing && o.id !== me).map(o => o.name).join(", ");
 
-  async function newChat(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const form = e.currentTarget, f = new FormData(form);
-    const names = [...new Set(String(f.get("names")).toLowerCase().split(",").map(s => s.trim()).filter(Boolean))];
-    const { data, error } = await db.rpc("create_chat", { names, chat_title: f.get("title") });
-    if (error) return setErr(error.message);
-    form.reset(); await loadMembers(); setActive(data);
+  function open(id: string) {
+    if (window.Notification?.permission === "default") Notification.requestPermission();
+    if (!active) history.pushState(null, ""); setActive(id);
   }
-  async function send(file?: File) {
+  async function start(names: string[], title = "") {
+    const { data, error } = await db.rpc("create_chat", { names, chat_title: title });
+    if (error) return setErr(error.message);
+    setPicking(false); setPicked([]); await load(); open(data);
+  }
+  async function friend(name: string, act: string) {
+    if (act === "block" && !confirm(`Block ${name}?`)) return;
+    const { error } = await db.rpc("friend", { name, act });
+    if (error) setErr(error.message); else load();
+  }
+  function type(v: string) {
+    setText(v); clearTimeout(timer.current);
+    room.current?.track({ name: myName, typing: !!v });
+    timer.current = window.setTimeout(() => room.current?.track({ name: myName, typing: false }), 2500);
+  }
+  async function send() {
     if (busy || (!file && !text.trim())) return;
     setBusy(true); setErr("");
     let extra = {};
-    if (file) {
+    if (file && !edit) {
       const path = `${active}/${crypto.randomUUID()}`;
       const up = await db.storage.from("media").upload(path, file);
       if (up.error) { setBusy(false); return setErr(up.error.message); }
       extra = { file_path: path, file_name: file.name, file_type: file.type };
     }
-    const { error } = edit && !file ? await db.from("messages").update({ body: text.trim(), edited: true }).eq("id", edit.id)
-      : await db.from("messages").insert({ conversation_id: active, body: file ? null : text.trim(), reply_to: reply?.id ?? null, ...extra });
+    const { error } = edit ? await db.from("messages").update({ body: text.trim(), edited: true }).eq("id", edit.id)
+      : await db.from("messages").insert({ conversation_id: active, body: text.trim() || null, reply_to: reply?.id ?? null, ...extra });
     setBusy(false);
     if (error) return setErr(error.message);
-    if (!file) setText("");
-    setReply(undefined); setEdit(undefined); room.current?.track({ name: myName, typing: false }); loadMsgs(active);
+    type(""); setFile(undefined); setReply(undefined); setEdit(undefined); loadMsgs(active);
+  }
+  async function react(m: Msg, emoji: string) {
+    const old = m.reactions.find(r => r.user_id === me);
+    if (old) await db.from("reactions").delete().match({ message_id: m.id, user_id: me });
+    if (old?.emoji !== emoji) await db.from("reactions").insert({ message_id: m.id, emoji });
+    setSel(""); loadMsgs(active);
+  }
+  async function remove(id: string) {
+    if (sure !== id) return setSure(id);
+    const { error } = await db.from("messages").delete().eq("id", id);
+    if (error) setErr(error.message); else loadMsgs(active);
   }
   async function download(m: Msg) {
     const { data, error } = await db.storage.from("media").download(m.file_path!);
     if (error) return setErr(error.message);
     const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = m.file_name!; a.click(); URL.revokeObjectURL(a.href);
   }
-  async function remove(id: string) {
-    const { error } = await db.from("messages").delete().eq("id", id);
-    if (error) setErr(error.message); else loadMsgs(active);
+  async function leave() {
+    if (!confirm("Leave this chat?")) return;
+    const { error } = await db.from("members").delete().match({ conversation_id: active, user_id: me });
+    if (error) return setErr(error.message);
+    history.back(); load();
   }
-  const typing = online.filter(o => o.typing && o.id !== me).map(o => o.name).join(", ");
 
-  return <main className="flex h-dvh gap-3 p-3">
-    <aside className={`glass w-full flex-col gap-3 overflow-y-auto p-4 md:flex md:w-72 ${active ? "hidden" : "flex"}`}>
-      <b className="text-lg">@{myName}</b>
-      <input className="field" placeholder="Search conversations" aria-label="Search conversations" value={q} onChange={e => setQ(e.target.value)} />
-      {loading ? <p>Loading…</p> : !chats.length && <p className="text-indigo-300">No conversations found. Start one below.</p>}
-      {chats.map(id => <button key={id} onClick={() => setActive(id)} className={`rounded-xl p-3 text-left hover:bg-white/10 ${id === active ? "bg-violet-600/40" : ""}`}>{label(id)}</button>)}
-      <form onSubmit={newChat} className="mt-auto space-y-2"><input className="field" name="names" placeholder="Usernames, comma separated" aria-label="Usernames" required /><input className="field" name="title" placeholder="Group name (optional)" aria-label="Group name" /><button className="btn w-full">Start chat</button></form>
-      <button onClick={async () => { await db.auth.signOut(); location.href = "/Alap/"; }}>Log out</button>
+  return <main className="flex h-dvh gap-3 p-2 md:p-4">
+    <aside className={`glass w-full flex-col gap-3 p-4 md:flex md:w-80 ${active ? "hidden" : "flex"}`}>
+      <header className="flex items-center gap-3"><Av n={myName || "?"} on /><b className="min-w-0 flex-1 truncate">@{myName}</b><button className="text-sm underline" onClick={async () => { await db.auth.signOut(); location.href = "/Alap/"; }}>Log out</button></header>
+      <nav className="flex gap-1 rounded-2xl bg-black/30 p-1">{(["chats", "friends"] as const).map(t => <button key={t} onClick={() => { setTab(t); setPicking(false); }} className={`flex-1 rounded-xl py-1.5 capitalize ${tab === t ? "bg-amber-300 font-semibold text-slate-950" : ""}`}>{t}{t === "friends" && pals.some(p => p.status === "pending" && !p.sent) ? " •" : ""}</button>)}</nav>
+      {err && !active && <button role="alert" className="text-sm text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
+      {tab === "friends" ? <>
+        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; friend(String(new FormData(f).get("n")).trim(), "add"); f.reset(); }}><input name="n" className="field min-w-0" placeholder="Friend’s username" aria-label="Friend’s username" required /><button className="btn whitespace-nowrap">Add friend</button></form>
+        <div className="flex-1 space-y-2 overflow-y-auto">{!pals.length && <p className="text-indigo-200">Add a friend by username. Once they accept, chat with one tap.</p>}
+          {pals.map(p => <div key={p.name} className="flex items-center gap-2 rounded-2xl bg-white/5 p-2"><Av n={p.name} /><div className="min-w-0 flex-1"><b className="block truncate">{p.name}</b>
+            <div className="flex gap-3 text-xs text-amber-200">
+              {p.status === "accepted" && <button onClick={() => start([p.name])}>Message</button>}
+              {p.status === "pending" && (p.sent ? <span>Request sent</span> : <button onClick={() => friend(p.name, "add")}>Accept</button>)}
+              <button onClick={() => friend(p.name, "remove")}>{p.status === "blocked" ? "Unblock" : "Remove"}</button>
+              {p.status !== "blocked" && <button onClick={() => friend(p.name, "block")}>Block</button>}</div></div></div>)}</div>
+      </> : <>
+        <button className="btn" onClick={() => { setPicking(!picking); setPicked([]); setQ(""); }}>{picking ? "Cancel" : "New chat"}</button>
+        <input className="field" placeholder={picking ? "Search friends" : "Search chats"} aria-label="Search" value={q} onChange={e => setQ(e.target.value)} />
+        {picking ? <form className="flex min-h-0 flex-1 flex-col gap-2" onSubmit={e => { e.preventDefault(); start(picked, String(new FormData(e.currentTarget).get("title"))); }}>
+          <div className="flex-1 overflow-y-auto">{pals.filter(p => p.status === "accepted" && p.name.includes(q.toLowerCase())).map(p => <label key={p.name} className="flex items-center gap-3 p-2"><input type="checkbox" checked={picked.includes(p.name)} onChange={e => setPicked(e.target.checked ? [...picked, p.name] : picked.filter(x => x !== p.name))} /><Av n={p.name} />{p.name}</label>)}
+            {!pals.some(p => p.status === "accepted") && <p>Add friends first, in the Friends tab.</p>}</div>
+          {picked.length > 1 && <input name="title" className="field" placeholder="Group name (optional)" aria-label="Group name" />}
+          <button className="btn" disabled={!picked.length}>Start chat</button></form>
+        : <div className="flex-1 space-y-1 overflow-y-auto">{!chats.length && <p className="text-indigo-200">No chats yet. Tap New chat.</p>}
+          {chats.map(c => <button key={c.id} onClick={() => open(c.id)} className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-white/10 ${c.id === active ? "bg-gradient-to-r from-pink-600/40 to-violet-600/30" : ""}`}><Av n={label(c.id)} />
+            <span className="min-w-0 flex-1"><b className="block truncate">{label(c.id)}</b><span className="block truncate text-sm text-indigo-200">{c.body ?? "Say hello"}</span></span>
+            <span className="text-right text-[11px]">{c.at && clock(c.at)}{c.unread > 0 && <b className="ml-auto mt-1 block w-fit rounded-full bg-amber-300 px-2 text-slate-950">{c.unread}</b>}</span></button>)}</div>}
+      </>}
     </aside>
-    <section className={`glass min-w-0 flex-1 flex-col md:flex ${active ? "flex" : "hidden"}`}>
-      {err && <p role="alert" className="p-3 text-rose-300">{err} <button className="underline" onClick={() => setErr("")}>Dismiss</button></p>}
-      {!active ? <p className="m-auto">Choose a conversation to start messaging.</p> : <>
-        <header className="flex items-center gap-3 border-b border-white/10 p-4"><button className="md:hidden" onClick={() => setActive("")}>Back</button><div><b>{label(active)}</b>
-          <p className="text-xs text-cyan-300">{typing ? `${typing} typing…` : `${online.filter(o => o.id !== me).map(o => o.name).join(", ") || "No one else"} viewing now`}</p></div></header>
-        <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-          {!msgs.length && <p className="text-center text-indigo-300">No messages yet. Say hello.</p>}
-          {msgs.map(m => { const own = m.sender_id === me, quoted = msgs.find(x => x.id === m.reply_to);
-            const read = members.filter(x => x.conversation_id === active && x.user_id !== me).every(x => new Date(x.last_read_at) >= new Date(m.created_at));
-            return <motion.article key={m.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={`w-fit max-w-[80%] break-words rounded-2xl p-3 ${own ? "ml-auto bg-gradient-to-br from-blue-600 to-violet-700" : "bg-white/10"}`}>
-              {!own && <b className="text-xs text-cyan-300">{nameOf(m.sender_id)}</b>}
-              {quoted && <p className="border-l-2 border-cyan-300 pl-2 text-xs opacity-70">{quoted.body || quoted.file_name}</p>}
-              {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} className="max-h-60 rounded-lg" />
-                : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-60" />
-                : m.file_type?.startsWith("audio/") ? <audio src={m.url} controls className="max-w-full" /> : null)}
-              {m.file_path && <button className="block underline" onClick={() => download(m)}>Download {m.file_name}</button>}
-              <p>{m.body}</p>
-              <footer className="flex flex-wrap gap-2 text-[11px] opacity-70"><time>{new Date(m.created_at).toLocaleTimeString([], { timeStyle: "short" })}</time>{m.edited && <span>Edited</span>}{own && <span>{read ? "Read" : "Sent"}</span>}
-                <button onClick={() => { setReply(m); setEdit(undefined); }}>Reply</button>
-                {own && m.body && <button onClick={() => { setEdit(m); setReply(undefined); setText(m.body!); }}>Edit</button>}
-                {own && <button onClick={() => remove(m.id)}>Delete</button>}</footer>
-            </motion.article>; })}
-          <div ref={end} />
+    <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
+      {!active ? <div className="m-auto text-center"><p className="text-6xl font-bold text-amber-300">আলাপ</p><p className="mt-3 text-indigo-200">Choose a chat to start talking.</p></div> : <>
+        <header className="flex items-center gap-3 border-b border-white/10 bg-black/20 p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}>←</button><Av n={label(active)} on={online.some(o => o.id !== me)} />
+          <div className="min-w-0 flex-1"><b className="block truncate">{label(active)}</b><p className="text-xs text-teal-300">{typing ? `${typing} typing…` : online.some(o => o.id !== me) ? "Here now" : ""}</p></div>
+          <button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}>🔍</button><button className="icon" aria-label="Leave chat" title="Leave chat" onClick={leave}>🚪</button></header>
+        {find !== undefined && <input autoFocus className="field" placeholder="Search recent messages" aria-label="Search messages" value={find} onChange={e => setFind(e.target.value)} />}
+        {err && <button role="alert" className="p-2 text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
+        <div ref={list} aria-live="polite" className="flex-1 overflow-y-auto p-3 md:px-8" onScroll={e => { const x = e.currentTarget; bottom.current = x.scrollHeight - x.scrollTop - x.clientHeight < 80; if (bottom.current) setFresh(false); }}>
+          {!msgs.length && <p className="text-center text-indigo-200">No messages yet. Say hello.</p>}
+          {msgs.map((m, i) => { const own = m.sender_id === me, prev = msgs[i - 1], quoted = msgs.find(x => x.id === m.reply_to);
+            const day = new Date(m.created_at).toDateString(), newDay = !prev || new Date(prev.created_at).toDateString() !== day, first = newDay || prev.sender_id !== m.sender_id;
+            const others = inChat(active).filter(x => x.user_id !== me), read = others.length > 0 && others.every(x => new Date(x.last_read_at) >= new Date(m.created_at));
+            if (find && !(m.body || m.file_name || "").toLowerCase().includes(find.toLowerCase())) return null;
+            return <div key={m.id} className={first ? "mt-4" : "mt-1"}>
+              {newDay && <p className="mx-auto mb-3 w-fit rounded-full bg-black/30 px-3 py-1 text-xs">{day}</p>}
+              <article tabIndex={0} onClick={() => { setSel(sel === m.id ? "" : m.id); setSure(""); }} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`w-fit max-w-[82%] break-words rounded-3xl px-4 py-2 shadow-lg ${own ? "ml-auto rounded-br-md bg-gradient-to-br from-pink-600 to-violet-700" : "rounded-bl-md bg-white/10"}`}>
+                {!own && first && <b className="text-xs text-teal-300">{nameOf(m.sender_id)}</b>}
+                {quoted && <p className="border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
+                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <audio src={m.url} controls className="max-w-full" /> : null)}
+                {m.file_path && <button className="block text-sm underline" onClick={() => download(m)}>⬇ {m.file_name}</button>}
+                <p className="whitespace-pre-wrap">{m.body}</p>
+                <footer className="text-right text-[10px] opacity-70">{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : " ✓ Sent")}</footer>
+              </article>
+              {m.reactions.length > 0 && <p className={`text-sm ${own ? "text-right" : ""}`}>{m.reactions.map(r => r.emoji).join(" ")}</p>}
+              {sel === m.id && <div className={`mt-1 flex flex-wrap gap-1 ${own ? "justify-end" : ""}`}>
+                {["❤️", "😂", "👍", "😮", "😢"].map(x => <button key={x} className="icon" onClick={() => react(m, x)}>{x}</button>)}
+                <button className="icon" aria-label="Reply" onClick={() => { setReply(m); setEdit(undefined); setSel(""); }}>↩</button>
+                {own && m.body && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}>✎</button>}
+                {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : "🗑"}</button>}</div>}
+            </div>; })}
         </div>
-        {(reply || edit) && <p className="px-4 text-sm">{edit ? "Editing message" : `Replying to: ${reply!.body || reply!.file_name}`} <button className="underline" onClick={() => { setReply(undefined); setEdit(undefined); setText(""); }}>Cancel</button></p>}
-        <form onSubmit={e => { e.preventDefault(); send(); }} className="flex gap-2 p-3">
-          <label className="btn cursor-pointer focus-within:ring-2">Attach<input type="file" className="sr-only" disabled={busy} onChange={e => { send(e.target.files?.[0]); e.target.value = ""; }} /></label>
-          <input className="field min-w-0" aria-label="Message" placeholder="Write a message" value={text} onChange={e => { setText(e.target.value); room.current?.track({ name: myName, typing: !!e.target.value }); }} />
-          <button className="btn" disabled={busy}>{busy ? "Sending…" : edit ? "Save" : "Send"}</button>
+        {fresh && <button className="btn absolute bottom-24 left-1/2 -translate-x-1/2" onClick={() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" })}>New messages ↓</button>}
+        {(reply || edit) && <p className="truncate px-4 text-sm"><button className="underline" onClick={() => { setReply(undefined); setEdit(undefined); setText(""); }}>Cancel</button> {edit ? "Editing message" : `Replying to: ${reply!.body || reply!.file_name}`}</p>}
+        {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
+        <form onSubmit={e => { e.preventDefault(); send(); }} className="flex items-end gap-2 p-3">
+          <label className="icon" title="Attach a file">📎<input type="file" aria-label="Attach a file" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          <textarea rows={Math.min(5, text.split("\n").length)} className="field min-w-0 resize-none" aria-label="Message" placeholder="Write a message" value={text} onChange={e => type(e.target.value)}
+            onPaste={e => { const f = e.clipboardData.files[0]; if (f && !edit) { e.preventDefault(); setFile(f); } }}
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+          <button className="btn" disabled={busy}>{busy ? "…" : edit ? "Save" : "Send"}</button>
         </form></>}
     </section>
   </main>;

@@ -1,3 +1,5 @@
 "use client";
 import dynamic from "next/dynamic";
-export default dynamic(() => import("./Scene"), { ssr: false });
+import { usePathname } from "next/navigation";
+const Scene = dynamic(() => import("./Scene"), { ssr: false });
+export default function Bg() { return usePathname().startsWith("/chat") ? null : <Scene />; }

@@ -15,12 +15,12 @@ function Shapes() {
   return <group ref={g}>{[[-4,2,-2],[4,-1,-1],[2,3,-4],[-3,-3,-3]].map((p, i) =>
     <mesh key={i} position={p as [number, number, number]}>
       {i % 2 ? <torusGeometry args={[1,.3,16,48]} /> : <icosahedronGeometry args={[1.2,0]} />}
-      <meshStandardMaterial color={i % 2 ? "#22d3ee" : "#7c3aed"} wireframe={i > 1} metalness={.6} roughness={.2} />
+      <meshStandardMaterial color={i % 2 ? "#12d6c5" : "#ff3d81"} wireframe={i > 1} metalness={.6} roughness={.2} />
     </mesh>)}</group>;
 }
 export default function Scene() {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   return <div className="fixed inset-0 -z-10 opacity-60"><Canvas dpr={[1,1.5]} frameloop={still ? "demand" : "always"} camera={{ position: [0,0,7] }}>
-    <ambientLight intensity={.6} /><pointLight position={[3,3,4]} intensity={60} color="#60a5fa" /><Shapes />
+    <ambientLight intensity={.6} /><pointLight position={[3,3,4]} intensity={60} color="#ffb627" /><Shapes />
   </Canvas></div>;
 }
