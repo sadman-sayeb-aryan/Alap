@@ -85,6 +85,11 @@ export default function Call({ me, myName }: { me: string; myName: string }) {
   }, [me, myName]);
 
   const phase = call?.phase;
+  const [photo, setPhoto] = useState("");
+  useEffect(() => {
+    setPhoto(""); if (!call?.peer) return;
+    db.from("profiles").select("avatar").eq("id", call.peer).maybeSingle().then(({ data }) => { if (data?.avatar) setPhoto(db.storage.from("avatars").getPublicUrl(data.avatar).data.publicUrl); });
+  }, [call?.peer]);
   useEffect(() => {
     if (phase === "live") { const t = setInterval(() => setSecs(s => s + 1), 1000); return () => clearInterval(t); }
     if (phase !== "ringing" && phase !== "calling" && phase !== "connecting") return;
@@ -100,15 +105,14 @@ export default function Call({ me, myName }: { me: string; myName: string }) {
 
   return <>
     <audio ref={audio} autoPlay />
-    {call && <div role="dialog" aria-label="Voice call" className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4">
-      <div className="sheet panel line w-full max-w-xs rounded-3xl border p-8 text-center">
-        <span className={`avatar mx-auto !h-24 !w-24 text-4xl ${phase === "ringing" || phase === "calling" ? "animate-pulse" : ""}`}>{call.name[0]?.toUpperCase()}</span>
-        <h2 className="mt-4 truncate text-2xl font-bold">{call.name}</h2>
-        <p role="status" className="muted mt-1">{phase === "calling" ? "Calling…" : phase === "ringing" ? "Incoming voice call" : phase === "connecting" ? "Connecting…" : phase === "live" ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : call.note}</p>
-        {phase !== "over" && <div className="mt-8 flex justify-center gap-4">
-          {phase === "ringing" && <button className="rounded-full bg-emerald-500 px-6 py-3 font-semibold text-white" onClick={accept}>Accept</button>}
-          {phase === "live" && <button className="chip !px-6 !py-3" aria-pressed={muted} onClick={() => { mic.current?.getAudioTracks().forEach(t => (t.enabled = muted)); setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>}
-          <button className="rounded-full bg-rose-600 px-6 py-3 font-semibold text-white" onClick={() => finish("Call ended")}>{phase === "ringing" ? "Decline" : "End"}</button></div>}
-      </div></div>}
+    {call && <div role="dialog" aria-label="Voice call" className="callscreen fixed inset-0 z-50 flex flex-col items-center justify-between px-6 py-20 text-center">
+      <div><h2 className="truncate text-3xl font-bold">{call.name}</h2>
+        <p role="status" className="muted mt-2">{phase === "calling" ? "Calling…" : phase === "ringing" ? "Incoming voice call" : phase === "connecting" ? "Connecting…" : phase === "live" ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : call.note}</p></div>
+      <span className={`avatar !h-44 !w-44 text-6xl ${phase === "ringing" || phase === "calling" ? "rings" : ""}`}>{photo ? <img src={photo} alt="" className="h-full w-full rounded-full object-cover" /> : call.name[0]?.toUpperCase()}</span>
+      <div className="flex h-20 gap-10">{phase !== "over" && <>
+        {phase === "ringing" && <button className="round bg-emerald-500" onClick={accept}>Accept</button>}
+        {phase === "live" && <button className="round bg-white/15" aria-pressed={muted} onClick={() => { mic.current?.getAudioTracks().forEach(t => (t.enabled = muted)); setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>}
+        <button className="round bg-rose-600" onClick={() => finish("Call ended")}>{phase === "ringing" ? "Decline" : "End"}</button></>}</div>
+    </div>}
   </>;
 }

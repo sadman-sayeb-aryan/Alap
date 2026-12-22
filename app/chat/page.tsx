@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
 import Call from "./Call";
+import { ask, Dialog, Voice, gestures } from "./Extras";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
 type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
@@ -84,13 +85,13 @@ export default function Chat() {
     get(); const t = setInterval(get, 60000); return () => clearInterval(t);
   }, [peer]);
   useEffect(() => {
-    db.auth.getUser().then(({ data }) => {
+    db.auth.getUser().then(async ({ data }) => {
       const add = new URLSearchParams(location.search).get("add"); if (add) localStorage.setItem("add", add);
       document.body.dataset.theme = localStorage.getItem("theme") ?? "";
       if (!data.user) return void (location.href = "/Alap/auth/");
       setMe(data.user.id); setName(data.user.user_metadata.username); load();
       const who = localStorage.getItem("add"); localStorage.removeItem("add");
-      if (who && who !== data.user.user_metadata.username && confirm(`Add ${who} as a friend?`)) db.rpc("friend", { name: who, act: "add" }).then(({ error }) => { if (error) setErr(error.message); else { setTab("friends"); load(); } });
+      if (who && who !== data.user.user_metadata.username && await ask({ title: `Add ${who} as a friend?`, ok: "Add" })) db.rpc("friend", { name: who, act: "add" }).then(({ error }) => { if (error) setErr(error.message); else { setTab("friends"); load(); } });
     });
     const back = () => setActive("");
     addEventListener("popstate", back); return () => removeEventListener("popstate", back);
@@ -168,7 +169,7 @@ export default function Chat() {
     setPicking(false); setPicked([]); await load(); open(data);
   }
   async function friend(name: string, act: string) {
-    if (act === "block" && !confirm(`Block ${name}?`)) return;
+    if (act === "block" && !await ask({ title: `Block ${name}?`, ok: "Block" })) return;
     const { error } = await db.rpc("friend", { name, act });
     if (error) setErr(error.message); else load();
   }
@@ -250,7 +251,7 @@ export default function Chat() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = m.file_name!; a.click(); URL.revokeObjectURL(a.href);
   }
   async function leave() {
-    if (!confirm("Leave this chat?")) return;
+    if (!await ask({ title: "Leave this chat?", ok: "Leave" })) return;
     const { error } = await db.from("members").delete().match({ conversation_id: active, user_id: me });
     if (error) return setErr(error.message);
     history.back(); load();
@@ -261,10 +262,10 @@ export default function Chat() {
   async function invite() {
     const url = `${location.origin}/Alap/chat/?add=${myName}`;
     if (navigator.share) navigator.share({ title: "Add me on Alap", url }).catch(() => {});
-    else { await navigator.clipboard.writeText(url); alert("Invite link copied"); }
+    else { await navigator.clipboard.writeText(url); setErr("Invite link copied"); }
   }
   async function poll() {
-    const p = prompt("Question, then choices, separated by commas")?.split(",").map(x => x.trim()).filter(Boolean);
+    const p = (await ask({ title: "New poll", fields: ["Question", "Choice 1", "Choice 2", "Choice 3 (optional)", "Choice 4 (optional)"], required: 3, ok: "Create poll" }))?.filter(Boolean);
     if (!p) return; if (p.length < 3) return setErr("A poll needs a question and at least 2 choices");
     const { error } = await db.from("messages").insert({ conversation_id: active, body: "📊 " + p.join("\n") });
     if (error) setErr(error.message);
@@ -324,7 +325,7 @@ export default function Chat() {
         {info && <div className="pop max-h-[45%] space-y-2 overflow-y-auto border-b line soft p-3 text-sm">
           <button className="chip float-right text-rose-300 md:hidden" onClick={leave}>Leave chat</button><b>Members</b><div className="flex flex-wrap gap-3">{inChat(active).map(m => <span key={m.user_id} className="flex items-center gap-1"><Av n={m.profiles.username} src={m.profiles.avatar} /><span>{m.profiles.display_name || m.profiles.username}<small className="muted block">{m.profiles.status}</small></span></span>)}</div>
           {conv?.is_group && <>
-            <button className="underline" onClick={() => { const t = prompt("New group name")?.trim(); if (t) rpc("group_rename", { c: active, title: t }); }}>Rename group</button>
+            <button className="underline" onClick={async () => { const t = (await ask({ title: "Rename group", fields: ["New group name"], ok: "Save" }))?.[0]; if (t) rpc("group_rename", { c: active, title: t }); }}>Rename group</button>
             <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="m-1 rounded-full soft px-3 py-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p></>}
           <b className="block">Shared files</b>{msgs.filter(m => m.file_path).map(m => <button key={m.id} className="block underline" onClick={() => download(m)}>{m.file_name}</button>)}
         </div>}
@@ -341,23 +342,25 @@ export default function Chat() {
             const next = msgs[i + 1], last = !next || next.sender_id !== m.sender_id || new Date(next.created_at).toDateString() !== day;
             return <div key={m.id} className={first ? "mt-4" : "mt-0.5"}>
               {newDay && <p className="mx-auto mb-3 w-fit rounded-full soft px-3 py-1 text-xs">{day === new Date().toDateString() ? "Today" : new Date(m.created_at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</p>}
-              <article tabIndex={0} onClick={() => { setSel(sel === m.id ? "" : m.id); setSure(""); }} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
+              <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, () => { setReply(m); setEdit(undefined); }, () => { if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); })} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
                 {quoted && <p className="border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
-                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-72 cursor-zoom-in rounded-2xl transition hover:brightness-110" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <audio src={m.url} controls className="max-w-full" /> : null)}
+                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-72 cursor-zoom-in rounded-2xl transition hover:brightness-110" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
                 {m.file_path && <button className="block text-sm underline" onClick={() => download(m)}>⬇ {m.file_name}</button>}
                 {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
                 <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : " ✓ Sent")}</footer>
               </article>
               {m.reactions.length > 0 && <p className={`text-sm ${own ? "text-right" : ""}`}>{m.reactions.map(r => r.emoji).join(" ")}</p>}
-              {sel === m.id && <div className={`mt-1 flex flex-wrap gap-1 ${own ? "justify-end" : ""}`}>
+              {sel === m.id && <><button aria-label="Close menu" className="fixed inset-0 z-20 bg-black/50" onClick={() => setSel("")} /><div className="menu sheet panel line">
                 {["❤️", "😂", "👍", "😮", "😢"].map(x => <button key={x} className="icon" onClick={() => react(m, x)}>{x}</button>)}
+                <hr className="line w-full" />
                 <button className="icon" aria-label="Reply" onClick={() => { setReply(m); setEdit(undefined); setSel(""); }}><Icon n="reply" /></button>
                 <button className="icon" aria-label="Pin" onClick={() => { rpc("pin", { c: active, m: m.id }); setSel(""); }}><Icon n="pin" /></button>
                 {own && m.body && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}><Icon n="edit" /></button>}
-                {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : <Icon n="trash" />}</button>}</div>}
+                {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : <Icon n="trash" />}</button>}</div></>}
             </div>; })}
+          {typing && <p className="dots soft" aria-label="Typing"><i /><i /><i /></p>}
         </div>
         {fresh && <button className="btn absolute bottom-24 left-1/2 -translate-x-1/2" onClick={() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" })}>New messages ↓</button>}
         {(reply || edit) && <p className="truncate px-4 text-sm"><button className="underline" onClick={() => { setReply(undefined); setEdit(undefined); setText(""); }}>Cancel</button> {edit ? "Editing message" : `Replying to: ${reply!.body || reply!.file_name}`}</p>}
@@ -386,6 +389,7 @@ export default function Chat() {
         <button type="button" className="row soft w-full rounded-2xl p-3 text-sm" onClick={notify}>Turn on notifications</button>
         <button type="button" className="w-full text-sm text-rose-300" onClick={logout}>Log out</button></form></div>}
     {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
+    <Dialog />
     <Call me={me} myName={profile?.display_name || myName} />
   </main>;
 }

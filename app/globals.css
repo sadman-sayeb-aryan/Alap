@@ -54,3 +54,31 @@ body,body[data-theme]{background:#0d1117}
 .bubble.own{background:var(--out);color:#fff;border-radius:18px 6px 6px 18px}.bubble.own.first{border-top-right-radius:18px}.bubble.own.last{border-bottom-right-radius:18px}
 [aria-live="polite"].flex-1{background-color:#0f141b;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='white' stroke-opacity='.05' stroke-width='1.5'%3E%3Cpath d='M12 14h26v17H24l-8 7v-7h-4zM82 22a9 9 0 1 0 .1 0M70 76c8-12 24 2 0 16-24-14-8-28 0-16M20 82l5 10 11 1-8 8 2 11-10-5M100 60h10M105 55v10'/%3E%3C/svg%3E")}
 @media (max-width:767px){.app .glass{background:#12171e}.app .bubble{font-size:16.5px;line-height:1.4}}
+
+/* richer look */
+:root,body[data-theme]{--glow:#2fbf9b;--glow2:#6d5bd0;--card:rgba(22,28,40,.78);--out:#13705a}
+body[data-theme=sunset]{--glow:#e8a23a;--glow2:#c2416b;--out:#85591a}
+body[data-theme=forest]{--glow:#4c9dff;--glow2:#8b5cf6;--out:#2457a0}
+body,body[data-theme]{background:radial-gradient(at 0 0,color-mix(in srgb,var(--glow) 30%,transparent),transparent 45%),radial-gradient(at 100% 100%,color-mix(in srgb,var(--glow2) 40%,transparent),transparent 50%),#0b0f17;background-attachment:fixed}
+.app .glass{background:var(--card);border-color:color-mix(in srgb,var(--glow) 22%,transparent)}
+.bubble.own{background:linear-gradient(135deg,var(--out),color-mix(in srgb,var(--out) 55%,var(--glow2)))}
+.btn,.badge,.chip.mine{background:linear-gradient(135deg,var(--glow),color-mix(in srgb,var(--glow) 60%,#fff))}
+.avatar{background:linear-gradient(135deg,var(--glow),var(--glow2));color:#fff}
+.app aside h1{font-size:2rem;font-weight:800;letter-spacing:-.02em}
+.app aside .row{background:rgba(255,255,255,.035)}.app aside .row.current{background:color-mix(in srgb,var(--glow) 18%,transparent)}
+.app section>header{background:linear-gradient(90deg,color-mix(in srgb,var(--glow) 18%,transparent),color-mix(in srgb,var(--glow2) 18%,transparent))}
+.app section>form .field{border-radius:999px}
+.tab.on{background:color-mix(in srgb,var(--glow) 14%,transparent);border-radius:1rem}
+.bubble{position:relative;touch-action:pan-y;-webkit-touch-callout:none;transition:translate .15s;box-shadow:0 4px 14px -8px #000}
+.menu{position:fixed;left:.75rem;right:.75rem;bottom:1rem;z-index:30;display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;max-width:22rem;margin:auto;padding:.75rem;border-width:1px;border-radius:1.5rem}
+.play{display:grid;place-items:center;width:2.4rem;height:2.4rem;border-radius:999px;background:#fff;color:#0d1117;font-size:.8rem}
+.burst{position:absolute;inset:0;display:grid;place-items:center;font-size:2.5rem;pointer-events:none;animation:burst .7s ease-out forwards}
+@keyframes burst{from{opacity:0;scale:.3}40%{opacity:1;scale:1.3}to{opacity:0;translate:0 -30px}}
+.dots{display:flex;gap:4px;width:fit-content;margin-top:.75rem;padding:.8rem 1rem;border-radius:999px}
+.dots i{width:7px;height:7px;border-radius:99px;background:var(--muted);animation:dot 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{40%{translate:0 -5px}}
+.callscreen{background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--glow) 35%,transparent),transparent 60%),#0b0f17}
+.round{width:5rem;height:5rem;border-radius:999px;font-weight:600;color:#fff}
+.rings{animation:rings 1.8s ease-out infinite}
+@keyframes rings{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--glow) 55%,transparent)}to{box-shadow:0 0 0 45px transparent}}
+@media (prefers-reduced-motion:reduce){.burst{display:none}.rings,.dots i{animation:none}}
