@@ -84,6 +84,11 @@ export default function Chat() {
     beat(); const t = setInterval(beat, 60000); document.addEventListener("visibilitychange", beat);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", beat); };
   }, [me]);
+  useEffect(() => {
+    const go = (e: MessageEvent) => { if (e.data?.chat) { history.pushState(null, ""); setActive(e.data.chat); } };
+    navigator.serviceWorker?.addEventListener("message", go);
+    return () => navigator.serviceWorker?.removeEventListener("message", go);
+  }, []);
   const others0 = members.filter(m => m.conversation_id === active && m.user_id !== me);
   const peer = others0.length === 1 && !others0[0].conversations.is_group ? others0[0].user_id : "";
   useEffect(() => {
