@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { db } from "../lib";
+import { keepPhoto } from "../photo";
 type Mode = "signin" | "signup" | "forgot" | "reset";
 const text: Record<Mode, [string, string, string]> = {
   signin: ["Welcome back", "Sign in to see your chats.", "Sign in"],
@@ -14,6 +15,11 @@ export default function Auth() {
   const [mode, setMode] = useState<Mode>("signin"), [busy, setBusy] = useState(false), [show, setShow] = useState(false), [caps, setCaps] = useState(false);
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [name, setName] = useState("");
   const [free, setFree] = useState<boolean>(), [note, setNote] = useState<{ ok: boolean; t: string }>(), [resend, setResend] = useState(false);
+  const [photo, setPhoto] = useState<File>(), [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (!photo) return setPreview("");
+    const u = URL.createObjectURL(photo); setPreview(u); return () => URL.revokeObjectURL(u);
+  }, [photo]);
 
   useEffect(() => {
     const m = new URLSearchParams(location.search).get("mode") as Mode | null;
@@ -38,6 +44,7 @@ export default function Auth() {
     if (mode === "signup" && free === false) return setNote({ ok: false, t: "That username is taken. Try another one." });
     setBusy(true); setNote(undefined); setResend(false);
     try {
+      if (mode === "signup" && photo) await keepPhoto(photo, email).catch(() => {});
       const r = mode === "signup" ? await db.auth.signUp({ email, password, options: { data: { username: name }, emailRedirectTo: back() } })
         : mode === "forgot" ? await db.auth.resetPasswordForEmail(email, { redirectTo: back() + "?mode=reset" })
         : mode === "reset" ? await db.auth.updateUser({ password })
@@ -73,6 +80,10 @@ export default function Auth() {
         <h1 className="mt-6 text-3xl font-extrabold">{text[mode][0]}</h1>
         <p className="muted mt-1">{text[mode][1]}</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
+          {mode === "signup" && <label className="flex cursor-pointer items-center gap-3 text-sm">
+            <span className="avatar !h-16 !w-16 overflow-hidden text-2xl">{preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : "+"}</span>
+            <span className="accent font-semibold">{photo ? "Change photo" : "Add a profile photo (optional)"}</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f && f.size > 15728640) return setNote({ ok: false, t: "Choose a photo under 15 MB." }); setPhoto(f); }} /></label>}
           {mode === "signup" && <label className="block text-sm">Username
             <input className="field mt-1 text-base" value={name} onChange={e => setName(e.target.value.toLowerCase().replace(/\s/g, ""))} autoComplete="username" autoCapitalize="none" pattern="[a-z0-9_]{3,20}" required />
             <span role="status" className={`mt-1 block ${free === false ? "text-rose-300" : free ? "text-teal-300" : "muted"}`}>{!valid ? "3 to 20 letters, numbers or underscores" : free === false ? "Taken, try another" : free ? "Available ✓" : "Checking…"}</span></label>}

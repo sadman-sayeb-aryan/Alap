@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
 import Call from "./Call";
+import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
@@ -73,7 +74,10 @@ export default function Chat() {
   const [profile, setProfile] = useState<Profile>(), [editing, setEditing] = useState(false), [lastSeen, setLastSeen] = useState("");
   useEffect(() => {
     if (!me) return;
-    db.from("profiles").select("username,display_name,status,avatar").eq("id", me).single().then(({ data }) => setProfile(data ?? undefined));
+    db.auth.getUser().then(async ({ data }) => {
+      await usePhoto(me, data.user?.email ?? "");
+      const p = await db.from("profiles").select("username,display_name,status,avatar").eq("id", me).single(); setProfile(p.data ?? undefined);
+    });
     navigator.serviceWorker?.register("/Alap/sw.js");
     const c = new URLSearchParams(location.search).get("c"); if (c) { history.replaceState(null, "", location.pathname); history.pushState(null, ""); setActive(c); }
     const beat = () => { if (!document.hidden) db.rpc("touch").then(() => {}); };
@@ -294,7 +298,7 @@ export default function Chat() {
 
   return <main className="app flex gap-2 md:gap-3">
     <aside className={`glass relative w-full shrink-0 flex-col gap-3 p-4 md:flex md:w-[22rem] ${active ? "hidden" : "flex"}`}>
-      <header className="flex items-center gap-3"><h1 className="flex-1 text-2xl font-bold capitalize">{tab}</h1><button aria-label="Edit profile" onClick={() => setEditing(true)} className="md:hidden"><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} /></button></header>
+      <header className="flex items-center gap-3"><div className="min-w-0 flex-1"><h1 className="text-2xl font-bold capitalize">{tab}</h1><p className="accent truncate text-sm font-semibold">@{myName}</p></div><button aria-label="Edit profile" onClick={() => setEditing(true)} className="md:hidden"><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} /></button></header>
       {tab !== "calls" && <div className="flex gap-2">
         <label className="field flex min-w-0 items-center gap-2"><Icon n="search" /><input className="w-full bg-transparent outline-none" placeholder={picking ? "Search friends" : "Search"} aria-label="Search" value={q} onChange={e => setQ(e.target.value)} /></label>
         <button className="btn !px-3" aria-label="New conversation" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon n="plus" /></button></div>}
@@ -332,7 +336,7 @@ export default function Chat() {
     <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
       {!active ? <div className="rise m-auto px-6 text-center"><p className="float accent text-7xl font-extrabold">আলাপ</p><p className="muted mt-4">Pick a conversation, or start a new one.</p><button className="btn mt-6" onClick={() => { setTab("chats"); setMenu(true); }}>Start a conversation</button></div> : <>
         <header className="flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}><Icon n="back" /></button><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} />
-          <div className="min-w-0 flex-1 cursor-pointer" role="button" tabIndex={0} aria-expanded={info} onClick={() => setInfo(!info)} onKeyDown={e => e.key === "Enter" && setInfo(!info)}><b className="block truncate">{label(active)}</b><p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
+          <div className="min-w-0 flex-1 cursor-pointer" role="button" tabIndex={0} aria-expanded={info} onClick={() => setInfo(!info)} onKeyDown={e => e.key === "Enter" && setInfo(!info)}><b className="block truncate">{label(active)}</b>{peer && <span className="muted block truncate text-xs">@{others0[0].profiles.username}</span>}<p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
           {peer && <button className="icon" aria-label="Voice call" title="Voice call" onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: peer, name: label(active) } }))}><Icon n="phone" /></button>}<button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}><Icon n="search" /></button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}><Icon n="info" /></button><button className="icon !hidden md:!grid" aria-label="Leave chat" title="Leave chat" onClick={leave}><Icon n="exit" /></button></header>
         {info && <div className="pop max-h-[65%] space-y-2 overflow-y-auto border-b line soft p-3 text-sm">
           <button className="chip float-right text-rose-300 md:hidden" onClick={leave}>Leave chat</button><b>Members</b><div className="flex flex-wrap gap-3">{inChat(active).map(m => <span key={m.user_id} className="flex items-center gap-1"><Av n={m.profiles.username} src={m.profiles.avatar} /><span>{m.profiles.display_name || m.profiles.username}<small className="muted block">{m.profiles.status}</small></span></span>)}</div>
@@ -354,11 +358,16 @@ export default function Chat() {
             const next = msgs[i + 1], last = !next || next.sender_id !== m.sender_id || new Date(next.created_at).toDateString() !== day;
             return <div key={m.id} id={"m" + m.id} className={first ? "mt-4" : "mt-0.5"}>
               {newDay && <p className="mx-auto mb-3 w-fit rounded-full soft px-3 py-1 text-xs">{day === new Date().toDateString() ? "Today" : new Date(m.created_at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</p>}
-              <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, () => { setReply(m); setEdit(undefined); }, () => { if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); })} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
+              <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, () => { setReply(m); setEdit(undefined); }, () => { if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); })} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble ${m.file_type?.startsWith("image/") ? "photo" : ""} w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
                 {quoted && <p onClick={e => { e.stopPropagation(); document.getElementById("m" + quoted.id)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="cursor-pointer border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
-                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-72 cursor-zoom-in rounded-2xl transition hover:brightness-110" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
-                {m.file_path && <button className="block text-sm underline" onClick={() => download(m)}>⬇ {m.file_name}</button>}
+                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-80 cursor-zoom-in rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
+                {m.file_path && !/^(image|video|audio)\//.test(m.file_type ?? "") && (() => { const ext = m.file_name?.split(".").pop()?.slice(0, 4).toUpperCase() ?? "FILE", pdf = ext === "PDF";
+                  return <div className="doc" onClick={e => e.stopPropagation()}>
+                    <a className="flex min-w-0 flex-1 items-center gap-3" href={m.url} target="_blank" rel="noreferrer">
+                      <span className={`doc-icon ${pdf ? "bg-rose-600" : "bg-slate-600"}`}>{ext}</span>
+                      <span className="min-w-0 text-left"><b className="doc-name">{m.file_name}</b><small className="opacity-70">{pdf ? "PDF document" : "File"} · Tap to open</small></span></a>
+                    <button type="button" className="doc-save" aria-label={"Download " + m.file_name} onClick={() => download(m)}>⬇</button></div>; })()}
                 {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
                 <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : " ✓ Sent")}</footer>
@@ -392,7 +401,7 @@ export default function Chat() {
     {editing && profile && <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setEditing(false)}>
       <form onSubmit={saveProfile} onClick={e => e.stopPropagation()} className="sheet panel line scroll max-h-full w-full max-w-sm space-y-4 overflow-y-auto rounded-3xl border p-6">
         <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Your profile</h2><button type="button" className="icon" aria-label="Close" onClick={() => setEditing(false)}>✕</button></div>
-        <label className="flex cursor-pointer flex-col items-center gap-2"><span className="scale-150 py-3"><Av n={profile.display_name || myName} src={profile.avatar} /></span><span className="accent text-sm font-semibold">Change photo (up to 2 MB)</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="muted w-full text-xs" /></label>
+        <label className="flex cursor-pointer flex-col items-center gap-2"><span className="scale-150 py-3"><Av n={profile.display_name || myName} src={profile.avatar} /></span><span className="accent text-sm font-semibold">Change photo (up to 15 MB)</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="muted w-full text-xs" /></label>
         <label className="block text-sm">Display name<input name="display_name" className="field mt-1" maxLength={40} defaultValue={profile.display_name ?? ""} placeholder={myName} /></label>
         <label className="block text-sm">Status<input name="status" className="field mt-1" maxLength={100} defaultValue={profile.status ?? ""} placeholder="What’s on your mind?" /></label>
         {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
@@ -400,6 +409,7 @@ export default function Chat() {
         <div className="flex items-center justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Teal", "Amber", "Blue"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-teal-500", "bg-amber-500", "bg-sky-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
         <button type="button" className="row soft w-full rounded-2xl p-3 text-sm" onClick={notify}>Turn on notifications</button>
         <button type="button" className="w-full text-sm text-rose-300" onClick={logout}>Log out</button></form></div>}
+    {zoom && <button className="btn fixed bottom-6 left-1/2 z-[55] -translate-x-1/2" onClick={() => { const m = msgs.find(x => x.url === zoom); if (m) download(m); else window.open(zoom, "_blank"); }}>Save photo</button>}
     {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
     <Dialog />
     <Call me={me} myName={profile?.display_name || myName} />
