@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { db } from "../lib";
 type Sig = { kind: "offer" | "answer" | "end"; call: string; from: string; name: string; sdp?: string; why?: string };
-type State = { id: string; peer: string; name: string; phase: "calling" | "ringing" | "connecting" | "live" | "over"; offer?: string; note?: string };
+type State = { id: string; peer: string; name: string; phase: "calling" | "ringing" | "connecting" | "live" | "over"; offer?: string; note?: string; out?: boolean };
 
 async function signal(to: string, payload: Sig) {
   await db.realtime.setAuth();
@@ -26,6 +26,7 @@ export default function Call({ me, myName }: { me: string; myName: string }) {
   function finish(note: string, tell = true) {
     const c = cur.current; if (!c || c.phase === "over") return;
     if (tell) signal(c.peer, msg("end", c.id));
+    try { const k = "calls:" + me; localStorage.setItem(k, JSON.stringify([{ peer: c.peer, name: c.name, at: new Date().toISOString(), out: !!c.out, ok: c.phase === "live" }, ...JSON.parse(localStorage.getItem(k) ?? "[]")].slice(0, 30))); } catch {}
     pc.current?.close(); pc.current = null;
     mic.current?.getTracks().forEach(t => t.stop()); mic.current = null;
     set({ ...c, phase: "over", note });
@@ -46,7 +47,7 @@ export default function Call({ me, myName }: { me: string; myName: string }) {
   }
   async function dial(peer: string, name: string) {
     if (cur.current && cur.current.phase !== "over") return;
-    const id = crypto.randomUUID(); set({ id, peer, name, phase: "calling" });
+    const id = crypto.randomUUID(); set({ id, peer, name, phase: "calling", out: true });
     try {
       const p = await connect(id); if (!p) return;
       await p.setLocalDescription(await p.createOffer()); await gathered(p);

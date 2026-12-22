@@ -19,7 +19,10 @@ const sign = async (m: Msg) => {
   return { ...m, url: c.url };
 };
 
+const day = (d: string) => { const x = new Date(d).toDateString(); return x === new Date().toDateString() ? "Today" : x === new Date(Date.now() - 864e5).toDateString() ? "Yesterday" : new Date(d).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }); };
 const paths = {
+  chats: "M4 5h16v11H9l-5 4z", phone: "M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2", friends: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-8 14-8 14 0M17 4a4 4 0 0 1 0 7M18 15c3 0 4 3 4 6", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-8 16-8 16 0",
+  reply: "M9 7L4 12l5 5M4 12h9c5 0 7 3 7 7", pin: "M9 3h6l-1 6 3 4H7l3-4zM12 13v8", edit: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3", trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
   gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2 1-2 4-2-1-2 1v3h-6v-3l-2-1-2 1-2-4 2-1v-2L3 9l2-4 2 1 2-1V2h6v3l2 1 2-1 2 4-2 1z",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4", plus: "M12 5v14M5 12h14", back: "M15 5l-7 7 7 7",
   info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01", exit: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
@@ -33,7 +36,7 @@ export default function Chat() {
   const [menu, setMenu] = useState(false), [unreadOnly, setUnreadOnly] = useState(false), [emoji, setEmoji] = useState(false), [zoom, setZoom] = useState("");
   const [me, setMe] = useState(""), [myName, setName] = useState("");
   const [members, setMembers] = useState<Member[]>([]), [box, setBox] = useState<Box[]>([]), [friends, setFriends] = useState<Friend[]>([]);
-  const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [tab, setTab] = useState<"chats" | "friends">("chats");
+  const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [tab, setTab] = useState<"chats" | "calls" | "friends">("chats");
   const [q, setQ] = useState(""), [find, setFind] = useState<string>(), [picking, setPicking] = useState(false), [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState(""), [file, setFile] = useState<File>(), [preview, setPreview] = useState("");
   const [reply, setReply] = useState<Msg>(), [edit, setEdit] = useState<Msg>(), [sel, setSel] = useState(""), [sure, setSure] = useState("");
@@ -276,19 +279,18 @@ export default function Chat() {
     } catch { setErr("Allow microphone access to record"); }
   }
 
-  return <main className="flex h-dvh gap-3 p-2 md:p-4">
+  return <main className="app flex gap-2 md:gap-3">
     <aside className={`glass relative w-full shrink-0 flex-col gap-3 p-4 md:flex md:w-[22rem] ${active ? "hidden" : "flex"}`}>
-      <header className="flex items-center gap-3">
-        <button className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Edit profile" onClick={() => setEditing(true)}><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} on /><span className="min-w-0"><b className="block truncate text-lg">{profile?.display_name || myName}</b><span className="muted block truncate text-xs">{profile?.status || "@" + myName}</span></span></button>
-        <button className="icon" aria-label="Profile and settings" onClick={() => setEditing(true)}><Icon n="gear" /></button></header>
-      <div className="flex gap-2">
+      <header className="flex items-center gap-3"><h1 className="flex-1 text-2xl font-bold capitalize">{tab}</h1><button aria-label="Edit profile" onClick={() => setEditing(true)} className="md:hidden"><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} /></button></header>
+      {tab !== "calls" && <div className="flex gap-2">
         <label className="field flex min-w-0 items-center gap-2"><Icon n="search" /><input className="w-full bg-transparent outline-none" placeholder={picking ? "Search friends" : "Search"} aria-label="Search" value={q} onChange={e => setQ(e.target.value)} /></label>
-        <button className="btn !px-3" aria-label="New conversation" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon n="plus" /></button></div>
+        <button className="btn !px-3" aria-label="New conversation" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon n="plus" /></button></div>}
       {menu && <div className="pop panel line absolute right-4 top-32 z-20 w-48 overflow-hidden rounded-2xl border shadow-2xl">{[false, true].map(g => <button key={String(g)} className="row w-full px-4 py-3 text-left" onClick={() => { setMenu(false); setTab("chats"); setGroup(g); setPicking(true); setPicked([]); setQ(""); }}>{g ? "New group" : "New chat"}</button>)}</div>}
-      <nav className="soft relative grid grid-cols-2 rounded-full p-1 text-sm font-semibold"><i aria-hidden className={`mine absolute inset-y-1 left-1 w-[calc(50%-.25rem)] rounded-full transition-transform duration-300 ${tab === "friends" ? "translate-x-full" : ""}`} />
-        {(["chats", "friends"] as const).map(t => { const n = t === "chats" ? box.filter(c => c.unread).length : pals.filter(p => p.status === "pending" && !p.sent).length; return <button key={t} className="relative py-2 capitalize" onClick={() => { setTab(t); setPicking(false); }}>{t}{n > 0 && <b className="badge ml-2">{n}</b>}</button>; })}</nav>
       {err && !active && <button role="alert" className="pop soft rounded-xl p-2 text-sm text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
-      {tab === "friends" ? <>
+      {tab === "calls" ? <div className="scroll flex-1 space-y-1 overflow-y-auto">{(() => { let log: { peer: string; name: string; at: string; out: boolean; ok: boolean }[] = []; try { log = JSON.parse(localStorage.getItem("calls:" + me) ?? "[]"); } catch {}
+          return !log.length ? <p className="muted py-10 text-center">No calls yet. Open a chat and tap the phone button.</p> : log.map(c => <div key={c.at} className="rise row flex items-center gap-3 rounded-2xl p-3"><Av n={c.name} /><span className="min-w-0 flex-1"><b className="block truncate">{c.name}</b><small className={c.ok ? "muted" : "text-rose-300"}>{c.out ? "Outgoing" : c.ok ? "Incoming" : "Missed"}, {day(c.at)} {clock(c.at)}</small></span>
+            <button className="icon" aria-label={"Call " + c.name} onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: c.peer, name: c.name } }))}><Icon n="phone" /></button></div>); })()}</div>
+      : tab === "friends" ? <>
         <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; friend(String(new FormData(f).get("n")).trim(), "add"); f.reset(); }}><input name="n" className="field min-w-0" placeholder="Add by username" aria-label="Friend’s username" required /><button className="btn">Add</button></form>
         <button className="accent text-sm font-semibold" onClick={invite}>Share my invite link</button>
         <div className="scroll flex-1 space-y-2 overflow-y-auto">{!pals.length && <p className="muted py-8 text-center">Add a friend by username to start chatting.</p>}
@@ -311,20 +313,22 @@ export default function Chat() {
             <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{label(c.id)}</b><small className="muted">{c.at && when(c.at)}</small></span>
               <span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${c.unread ? "font-semibold" : "muted"}`}>{c.body ?? "Say hello"}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</span></span></button>)}</div>
       </>}
+      <nav aria-label="Main" className="line -mx-4 -mb-4 grid grid-cols-4 border-t px-2 py-2 text-xs">{([["chats", "Chats", box.filter(c => c.unread).length], ["phone", "Calls", 0], ["friends", "Friends", pals.filter(p => p.status === "pending" && !p.sent).length], ["user", "Profile", 0]] as const).map(([icon, name, n]) => { const on = name.toLowerCase() === tab;
+        return <button key={name} aria-current={on ? "page" : undefined} className={`tab ${on ? "on" : ""}`} onClick={() => { if (name === "Profile") return setEditing(true); setTab(name.toLowerCase() as typeof tab); setPicking(false); setMenu(false); setQ(""); }}><span className="relative"><Icon n={icon} />{n > 0 && <b className="badge absolute -right-3 -top-2">{n}</b>}</span>{name}</button>; })}</nav>
     </aside>
     <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
       {!active ? <div className="rise m-auto px-6 text-center"><p className="float accent text-7xl font-extrabold">আলাপ</p><p className="muted mt-4">Pick a conversation, or start a new one.</p><button className="btn mt-6" onClick={() => { setTab("chats"); setMenu(true); }}>Start a conversation</button></div> : <>
         <header className="flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}><Icon n="back" /></button><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} />
           <div className="min-w-0 flex-1"><b className="block truncate">{label(active)}</b><p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
-          {peer && <button className="icon" aria-label="Voice call" title="Voice call" onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: peer, name: label(active) } }))}>📞</button>}<button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}><Icon n="search" /></button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}><Icon n="info" /></button><button className="icon" aria-label="Leave chat" title="Leave chat" onClick={leave}><Icon n="exit" /></button></header>
+          {peer && <button className="icon" aria-label="Voice call" title="Voice call" onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: peer, name: label(active) } }))}><Icon n="phone" /></button>}<button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}><Icon n="search" /></button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}><Icon n="info" /></button><button className="icon !hidden md:!grid" aria-label="Leave chat" title="Leave chat" onClick={leave}><Icon n="exit" /></button></header>
         {info && <div className="pop max-h-[45%] space-y-2 overflow-y-auto border-b line soft p-3 text-sm">
-          <b>Members</b><div className="flex flex-wrap gap-3">{inChat(active).map(m => <span key={m.user_id} className="flex items-center gap-1"><Av n={m.profiles.username} src={m.profiles.avatar} /><span>{m.profiles.display_name || m.profiles.username}<small className="muted block">{m.profiles.status}</small></span></span>)}</div>
+          <button className="chip float-right text-rose-300 md:hidden" onClick={leave}>Leave chat</button><b>Members</b><div className="flex flex-wrap gap-3">{inChat(active).map(m => <span key={m.user_id} className="flex items-center gap-1"><Av n={m.profiles.username} src={m.profiles.avatar} /><span>{m.profiles.display_name || m.profiles.username}<small className="muted block">{m.profiles.status}</small></span></span>)}</div>
           {conv?.is_group && <>
             <button className="underline" onClick={() => { const t = prompt("New group name")?.trim(); if (t) rpc("group_rename", { c: active, title: t }); }}>Rename group</button>
             <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="m-1 rounded-full soft px-3 py-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p></>}
           <b className="block">Shared files</b>{msgs.filter(m => m.file_path).map(m => <button key={m.id} className="block underline" onClick={() => download(m)}>{m.file_name}</button>)}
         </div>}
-        {conv?.pinned && msgs.some(m => m.id === conv.pinned) && <div className="flex gap-2 mark px-4 py-2 text-sm"><span className="min-w-0 flex-1 truncate">📌 {msgs.find(m => m.id === conv.pinned)?.body || "Pinned file"}</span><button className="underline" onClick={() => rpc("pin", { c: active, m: null })}>Unpin</button></div>}
+        {conv?.pinned && msgs.some(m => m.id === conv.pinned) && <div className="flex gap-2 mark px-4 py-2 text-sm"><span className="min-w-0 flex-1 truncate"><Icon n="pin" /> {msgs.find(m => m.id === conv.pinned)?.body || "Pinned file"}</span><button className="underline" onClick={() => rpc("pin", { c: active, m: null })}>Unpin</button></div>}
         {find !== undefined && <input autoFocus className="field" placeholder="Search recent messages" aria-label="Search messages" value={find} onChange={e => setFind(e.target.value)} />}
         {err && <button role="alert" className="p-2 text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
         <div ref={list} aria-live="polite" className="flex-1 overflow-y-auto p-3 md:px-8" onScroll={e => { const x = e.currentTarget; bottom.current = x.scrollHeight - x.scrollTop - x.clientHeight < 80; if (bottom.current) setFresh(false); }}>
@@ -334,24 +338,25 @@ export default function Chat() {
             const day = new Date(m.created_at).toDateString(), newDay = !prev || new Date(prev.created_at).toDateString() !== day, first = newDay || prev.sender_id !== m.sender_id;
             const others = inChat(active).filter(x => x.user_id !== me), read = others.length > 0 && others.every(x => new Date(x.last_read_at) >= new Date(m.created_at));
             if (find && !(m.body || m.file_name || "").toLowerCase().includes(find.toLowerCase())) return null;
-            return <div key={m.id} className={first ? "mt-4" : "mt-1"}>
-              {newDay && <p className="mx-auto mb-3 w-fit rounded-full soft px-3 py-1 text-xs">{day}</p>}
-              <article tabIndex={0} onClick={() => { setSel(sel === m.id ? "" : m.id); setSure(""); }} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop w-fit max-w-[82%] break-words rounded-2xl px-4 py-2 shadow-lg ${own ? "ml-auto rounded-br-sm mine" : "rounded-bl-md soft"}`}>
-                {!own && first && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
+            const next = msgs[i + 1], last = !next || next.sender_id !== m.sender_id || new Date(next.created_at).toDateString() !== day;
+            return <div key={m.id} className={first ? "mt-4" : "mt-0.5"}>
+              {newDay && <p className="mx-auto mb-3 w-fit rounded-full soft px-3 py-1 text-xs">{day === new Date().toDateString() ? "Today" : new Date(m.created_at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</p>}
+              <article tabIndex={0} onClick={() => { setSel(sel === m.id ? "" : m.id); setSure(""); }} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
+                {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
                 {quoted && <p className="border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
                 {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-72 cursor-zoom-in rounded-2xl transition hover:brightness-110" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <audio src={m.url} controls className="max-w-full" /> : null)}
                 {m.file_path && <button className="block text-sm underline" onClick={() => download(m)}>⬇ {m.file_name}</button>}
                 {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
-                <footer className="text-right text-[10px] opacity-70">{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : " ✓ Sent")}</footer>
+                <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : " ✓ Sent")}</footer>
               </article>
               {m.reactions.length > 0 && <p className={`text-sm ${own ? "text-right" : ""}`}>{m.reactions.map(r => r.emoji).join(" ")}</p>}
               {sel === m.id && <div className={`mt-1 flex flex-wrap gap-1 ${own ? "justify-end" : ""}`}>
                 {["❤️", "😂", "👍", "😮", "😢"].map(x => <button key={x} className="icon" onClick={() => react(m, x)}>{x}</button>)}
-                <button className="icon" aria-label="Reply" onClick={() => { setReply(m); setEdit(undefined); setSel(""); }}>↩</button>
-                <button className="icon" aria-label="Pin" onClick={() => { rpc("pin", { c: active, m: m.id }); setSel(""); }}>📌</button>
-                {own && m.body && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}>✎</button>}
-                {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : "🗑"}</button>}</div>}
+                <button className="icon" aria-label="Reply" onClick={() => { setReply(m); setEdit(undefined); setSel(""); }}><Icon n="reply" /></button>
+                <button className="icon" aria-label="Pin" onClick={() => { rpc("pin", { c: active, m: m.id }); setSel(""); }}><Icon n="pin" /></button>
+                {own && m.body && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}><Icon n="edit" /></button>}
+                {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : <Icon n="trash" />}</button>}</div>}
             </div>; })}
         </div>
         {fresh && <button className="btn absolute bottom-24 left-1/2 -translate-x-1/2" onClick={() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" })}>New messages ↓</button>}
@@ -359,13 +364,13 @@ export default function Chat() {
         {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
         {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
         <form onSubmit={e => { e.preventDefault(); setEmoji(false); send(); }} className="line flex items-end gap-1 border-t p-3">
-          <button type="button" className="icon" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Icon n="smile" /></button>
+          <button type="button" className="icon !hidden md:!grid" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Icon n="smile" /></button>
           <label className="icon" title="Attach a file"><Icon n="clip" /><input type="file" aria-label="Attach a file" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
           <button type="button" className={`icon ${recording ? "animate-pulse !bg-rose-600" : ""}`} aria-label={recording ? "Stop recording" : "Record voice message"} disabled={!!edit} onClick={voice}><Icon n={recording ? "stop" : "mic"} /></button>
           <button type="button" className="icon" aria-label="Create poll" onClick={poll}><Icon n="poll" /></button>
           <textarea rows={Math.min(5, text.split("\n").length)} className="field min-w-0 resize-none" aria-label="Message" placeholder="Write a message" value={text} onChange={e => type(e.target.value)}
             onPaste={e => { const f = e.clipboardData.files[0]; if (f && !edit) { e.preventDefault(); setFile(f); } }}
-            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } }} />
           <button className="btn !px-3" aria-label={edit ? "Save" : "Send"} disabled={busy}>{busy ? "…" : edit ? "Save" : <Icon n="send" />}</button>
         </form></>}
     </section>
@@ -377,7 +382,7 @@ export default function Chat() {
         <label className="block text-sm">Status<input name="status" className="field mt-1" maxLength={100} defaultValue={profile.status ?? ""} placeholder="What’s on your mind?" /></label>
         {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
         <button className="btn w-full">Save profile</button>
-        <div className="flex items-center justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Violet", "Sunset", "Forest"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-violet-600", "bg-orange-500", "bg-emerald-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
+        <div className="flex items-center justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Teal", "Amber", "Blue"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-teal-500", "bg-amber-500", "bg-sky-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
         <button type="button" className="row soft w-full rounded-2xl p-3 text-sm" onClick={notify}>Turn on notifications</button>
         <button type="button" className="w-full text-sm text-rose-300" onClick={logout}>Log out</button></form></div>}
     {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
