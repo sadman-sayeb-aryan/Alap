@@ -1,0 +1,113 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { db } from "../lib";
+type Sig = { kind: "offer" | "answer" | "end"; call: string; from: string; name: string; sdp?: string; why?: string };
+type State = { id: string; peer: string; name: string; phase: "calling" | "ringing" | "connecting" | "live" | "over"; offer?: string; note?: string };
+
+async function signal(to: string, payload: Sig) {
+  await db.realtime.setAuth();
+  const ch = db.channel("call:" + to, { config: { private: true } });
+  await ch.send({ type: "broadcast", event: "sig", payload });
+  await db.removeChannel(ch);
+}
+// wait until network routes are collected, so one message carries everything
+const gathered = (pc: RTCPeerConnection) => new Promise<void>(done => {
+  if (pc.iceGatheringState === "complete") return done();
+  pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") done(); });
+  setTimeout(done, 3000);
+});
+
+export default function Call({ me, myName }: { me: string; myName: string }) {
+  const [call, setCall] = useState<State>(), [muted, setMuted] = useState(false), [secs, setSecs] = useState(0);
+  const cur = useRef<State | undefined>(undefined), pc = useRef<RTCPeerConnection | null>(null), mic = useRef<MediaStream | null>(null), audio = useRef<HTMLAudioElement>(null);
+  const set = (c?: State) => { cur.current = c; setCall(c); };
+  const msg = (kind: Sig["kind"], id: string, extra: Partial<Sig> = {}): Sig => ({ kind, call: id, from: me, name: myName, ...extra });
+
+  function finish(note: string, tell = true) {
+    const c = cur.current; if (!c || c.phase === "over") return;
+    if (tell) signal(c.peer, msg("end", c.id));
+    pc.current?.close(); pc.current = null;
+    mic.current?.getTracks().forEach(t => t.stop()); mic.current = null;
+    set({ ...c, phase: "over", note });
+    setTimeout(() => { if (cur.current?.id === c.id) set(); }, 2000);
+  }
+  async function connect(id: string) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (cur.current?.id !== id || cur.current.phase === "over") { stream.getTracks().forEach(t => t.stop()); return null; }
+    mic.current = stream; setMuted(false); setSecs(0);
+    const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    stream.getTracks().forEach(t => p.addTrack(t, stream));
+    p.ontrack = e => { if (audio.current) { audio.current.srcObject = e.streams[0]; audio.current.play().catch(() => {}); } };
+    p.onconnectionstatechange = () => {
+      if (p.connectionState === "connected" && cur.current?.id === id) set({ ...cur.current, phase: "live" });
+      if (p.connectionState === "failed") finish("Couldn’t connect on this network");
+    };
+    return (pc.current = p);
+  }
+  async function dial(peer: string, name: string) {
+    if (cur.current && cur.current.phase !== "over") return;
+    const id = crypto.randomUUID(); set({ id, peer, name, phase: "calling" });
+    try {
+      const p = await connect(id); if (!p) return;
+      await p.setLocalDescription(await p.createOffer()); await gathered(p);
+      if (pc.current === p) await signal(peer, msg("offer", id, { sdp: p.localDescription!.sdp }));
+    } catch { finish("Allow microphone access to call", false); }
+  }
+  async function accept() {
+    const c = cur.current!; set({ ...c, phase: "connecting" });
+    try {
+      const p = await connect(c.id); if (!p) return;
+      await p.setRemoteDescription({ type: "offer", sdp: c.offer });
+      await p.setLocalDescription(await p.createAnswer()); await gathered(p);
+      if (pc.current === p) await signal(c.peer, msg("answer", c.id, { sdp: p.localDescription!.sdp }));
+    } catch { finish("Couldn’t answer. Check microphone access."); }
+  }
+  const handlers = useRef({ dial, finish }); handlers.current = { dial, finish };
+
+  useEffect(() => {
+    if (!me) return;
+    const ch = db.channel("call:" + me, { config: { private: true } });
+    ch.on("broadcast", { event: "sig" }, ({ payload }) => {
+      const s = payload as Sig, c = cur.current;
+      if (s.kind === "offer") {
+        if (c && c.phase !== "over") signal(s.from, msg("end", s.call, { why: "Busy on another call" }));
+        else set({ id: s.call, peer: s.from, name: s.name, phase: "ringing", offer: s.sdp });
+      } else if (c?.id !== s.call) return;
+      else if (s.kind === "end") handlers.current.finish(s.why ?? "Call ended", false);
+      else if (c.phase === "calling") { set({ ...c, phase: "connecting" }); pc.current?.setRemoteDescription({ type: "answer", sdp: s.sdp }); }
+    });
+    db.realtime.setAuth().then(() => ch.subscribe());
+    const start = (e: Event) => { const d = (e as CustomEvent).detail; handlers.current.dial(d.id, d.name); };
+    const bye = () => handlers.current.finish("Call ended");
+    addEventListener("alap-call", start); addEventListener("pagehide", bye);
+    return () => { removeEventListener("alap-call", start); removeEventListener("pagehide", bye); bye(); db.removeChannel(ch); };
+  }, [me, myName]);
+
+  const phase = call?.phase;
+  useEffect(() => {
+    if (phase === "live") { const t = setInterval(() => setSecs(s => s + 1), 1000); return () => clearInterval(t); }
+    if (phase !== "ringing" && phase !== "calling" && phase !== "connecting") return;
+    const limit = setTimeout(() => handlers.current.finish(phase === "connecting" ? "Couldn’t connect" : "No answer"), 30000);
+    let ctx: AudioContext | undefined, tone: ReturnType<typeof setInterval> | undefined;
+    if (phase !== "connecting") try {
+      ctx = new AudioContext();
+      const beep = () => { const o = ctx!.createOscillator(), g = ctx!.createGain(); o.frequency.value = phase === "ringing" ? 660 : 440; g.gain.value = .08; o.connect(g).connect(ctx!.destination); o.start(); o.stop(ctx!.currentTime + .7); };
+      beep(); tone = setInterval(beep, 2000);
+    } catch {}
+    return () => { clearTimeout(limit); clearInterval(tone); ctx?.close(); };
+  }, [phase]);
+
+  return <>
+    <audio ref={audio} autoPlay />
+    {call && <div role="dialog" aria-label="Voice call" className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4">
+      <div className="sheet panel line w-full max-w-xs rounded-3xl border p-8 text-center">
+        <span className={`avatar mx-auto !h-24 !w-24 text-4xl ${phase === "ringing" || phase === "calling" ? "animate-pulse" : ""}`}>{call.name[0]?.toUpperCase()}</span>
+        <h2 className="mt-4 truncate text-2xl font-bold">{call.name}</h2>
+        <p role="status" className="muted mt-1">{phase === "calling" ? "Calling…" : phase === "ringing" ? "Incoming voice call" : phase === "connecting" ? "Connecting…" : phase === "live" ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : call.note}</p>
+        {phase !== "over" && <div className="mt-8 flex justify-center gap-4">
+          {phase === "ringing" && <button className="rounded-full bg-emerald-500 px-6 py-3 font-semibold text-white" onClick={accept}>Accept</button>}
+          {phase === "live" && <button className="chip !px-6 !py-3" aria-pressed={muted} onClick={() => { mic.current?.getAudioTracks().forEach(t => (t.enabled = muted)); setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>}
+          <button className="rounded-full bg-rose-600 px-6 py-3 font-semibold text-white" onClick={() => finish("Call ended")}>{phase === "ringing" ? "Decline" : "End"}</button></div>}
+      </div></div>}
+  </>;
+}
