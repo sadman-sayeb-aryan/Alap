@@ -1,0 +1,21 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+const env = (k: string) => Deno.env.get(k)!;
+Deno.serve(async req => {
+  if (!env("PUSH_SECRET") || req.headers.get("x-push-secret") !== env("PUSH_SECRET")) return new Response("no", { status: 401 });
+  const { record: m } = await req.json();
+  const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+  webpush.setVapidDetails(env("VAPID_SUBJECT"), env("VAPID_PUBLIC_KEY"), env("VAPID_PRIVATE_KEY"));
+  const [who, members, blocks] = await Promise.all([
+    db.from("profiles").select("username,display_name").eq("id", m.sender_id).single(),
+    db.from("members").select("user_id").eq("conversation_id", m.conversation_id).neq("user_id", m.sender_id),
+    db.from("friends").select("user_id,friend_id").eq("status", "blocked").or(`user_id.eq.${m.sender_id},friend_id.eq.${m.sender_id}`)]);
+  const blocked = new Set(blocks.data?.flatMap(b => [b.user_id, b.friend_id]));
+  const ids = (members.data ?? []).map(x => x.user_id).filter(id => !blocked.has(id));
+  const { data: subs } = await db.from("push_subs").select("endpoint,sub").in("user_id", ids);
+  const note = JSON.stringify({ title: who.data?.display_name || who.data?.username || "Alap", body: (m.body || m.file_name || "New message").slice(0, 140), chat: m.conversation_id });
+  await Promise.all((subs ?? []).map(s => webpush.sendNotification(s.sub, note).catch(async e => {
+    if (e.statusCode === 404 || e.statusCode === 410) await db.from("push_subs").delete().eq("endpoint", s.endpoint);
+  })));
+  return new Response("ok");
+});
