@@ -10,7 +10,7 @@ type Box = { id: string; body: string | null; at: string | null; unread: number 
 const themes = ["", "sunset", "forest"];
 const urls = new Map<string, { url?: string; t: number }>();
 const clock = (d: string) => new Date(d).toLocaleTimeString([], { timeStyle: "short" });
-const Av = ({ n, on, src }: { n: string; on?: boolean; src?: string | null }) => <span aria-hidden className="avatar">{src ? <img src={db.storage.from("avatars").getPublicUrl(src).data.publicUrl} alt="" className="h-full w-full rounded-[inherit] object-cover" /> : n[0]?.toUpperCase()}{on && <i className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-neutral-900 bg-green-400" />}</span>;
+const Av = ({ n, on, src }: { n: string; on?: boolean; src?: string | null }) => <span aria-hidden className="avatar">{src ? <img src={db.storage.from("avatars").getPublicUrl(src).data.publicUrl} alt="" className="absolute inset-0 h-full w-full rounded-[inherit] object-cover" /> : n[0]?.toUpperCase()}{on && <i className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-neutral-900 bg-green-400" />}</span>;
 const sign = async (m: Msg) => {
   if (!m.file_path) return m;
   let c = urls.get(m.file_path);
@@ -18,7 +18,18 @@ const sign = async (m: Msg) => {
   return { ...m, url: c.url };
 };
 
+const paths = {
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2 1-2 4-2-1-2 1v3h-6v-3l-2-1-2 1-2-4 2-1v-2L3 9l2-4 2 1 2-1V2h6v3l2 1 2-1 2 4-2 1z",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4", plus: "M12 5v14M5 12h14", back: "M15 5l-7 7 7 7",
+  info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01", exit: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
+  clip: "M20 11l-8 8a5 5 0 0 1-7-7l9-9a3 3 0 0 1 5 5l-9 9a1 1 0 0 1-2-2l8-8", mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  poll: "M5 20V11M12 20V4M19 20v-6", send: "M4 4l17 8-17 8 3-8zM7 12h14", smile: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9h.01M15 9h.01", stop: "M7 7h10v10H7z",
+};
+const Icon = ({ n }: { n: keyof typeof paths }) => <svg aria-hidden viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[n]} /></svg>;
+const when = (d: string) => { const x = new Date(d), days = Math.round((+new Date(new Date().toDateString()) - +new Date(x.toDateString())) / 864e5); return !days ? clock(d) : days === 1 ? "Yesterday" : x.toLocaleDateString([], { day: "numeric", month: "short" }); };
+
 export default function Chat() {
+  const [menu, setMenu] = useState(false), [unreadOnly, setUnreadOnly] = useState(false), [emoji, setEmoji] = useState(false), [zoom, setZoom] = useState("");
   const [me, setMe] = useState(""), [myName, setName] = useState("");
   const [members, setMembers] = useState<Member[]>([]), [box, setBox] = useState<Box[]>([]), [friends, setFriends] = useState<Friend[]>([]);
   const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [tab, setTab] = useState<"chats" | "friends">("chats");
@@ -110,7 +121,7 @@ export default function Chat() {
     return () => { db.removeChannel(ch); };
   }, [me, load, loadMsgs]);
   useEffect(() => {
-    current.current = active; bottom.current = true; seen.current = ""; limit.current = 100; setInfo(false); rec.current?.stop();
+    current.current = active; bottom.current = true; seen.current = ""; limit.current = 100; setInfo(false); setEmoji(false); rec.current?.stop();
     setMsgs([]); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false);
     if (!me || !active) return;
     loadMsgs(active);
@@ -265,44 +276,46 @@ export default function Chat() {
   }
 
   return <main className="flex h-dvh gap-3 p-2 md:p-4">
-    <aside className={`glass w-full flex-col gap-3 p-4 md:flex md:w-80 ${active ? "hidden" : "flex"}`}>
-      <header className="flex items-center gap-3"><button className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Edit profile" onClick={() => setEditing(!editing)}><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} /><span className="min-w-0"><b className="block truncate">{profile?.display_name || "@" + myName}</b><span className="muted block truncate text-xs">{profile?.status || "Edit profile"}</span></span></button><button className="icon" title="Change colors" aria-label="Change colors" onClick={() => { const t = themes[(themes.indexOf(document.body.dataset.theme ?? "") + 1) % 3]; document.body.dataset.theme = t; localStorage.setItem("theme", t); }}>🎨</button><button className="text-sm underline" onClick={logout}>Log out</button></header>
-      {editing && profile && <form onSubmit={saveProfile} className="soft space-y-2 rounded-xl p-3 text-sm">
-        <label className="block">Photo (up to 2 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="block w-full" /></label>
-        <input name="display_name" className="field" maxLength={40} defaultValue={profile.display_name ?? ""} placeholder="Display name" aria-label="Display name" />
-        <input name="status" className="field" maxLength={100} defaultValue={profile.status ?? ""} placeholder="Status" aria-label="Status" />
-        <div className="flex gap-3"><button className="btn">Save profile</button><button type="button" className="underline" onClick={notify}>Turn on notifications</button></div></form>}
-      <nav className="flex gap-1 rounded-2xl soft p-1">{(["chats", "friends"] as const).map(t => <button key={t} onClick={() => { setTab(t); setPicking(false); }} className={`flex-1 rounded-xl py-1.5 capitalize ${tab === t ? "mark font-semibold text-neutral-900" : ""}`}>{t}{t === "friends" && pals.some(p => p.status === "pending" && !p.sent) ? " •" : ""}</button>)}</nav>
-      {err && !active && <button role="alert" className="text-sm text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
+    <aside className={`glass relative w-full shrink-0 flex-col gap-3 p-4 md:flex md:w-[22rem] ${active ? "hidden" : "flex"}`}>
+      <header className="flex items-center gap-3">
+        <button className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label="Edit profile" onClick={() => setEditing(true)}><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} on /><span className="min-w-0"><b className="block truncate text-lg">{profile?.display_name || myName}</b><span className="muted block truncate text-xs">{profile?.status || "@" + myName}</span></span></button>
+        <button className="icon" aria-label="Profile and settings" onClick={() => setEditing(true)}><Icon n="gear" /></button></header>
+      <div className="flex gap-2">
+        <label className="field flex min-w-0 items-center gap-2"><Icon n="search" /><input className="w-full bg-transparent outline-none" placeholder={picking ? "Search friends" : "Search"} aria-label="Search" value={q} onChange={e => setQ(e.target.value)} /></label>
+        <button className="btn !px-3" aria-label="New conversation" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon n="plus" /></button></div>
+      {menu && <div className="pop panel line absolute right-4 top-32 z-20 w-48 overflow-hidden rounded-2xl border shadow-2xl">{[false, true].map(g => <button key={String(g)} className="row w-full px-4 py-3 text-left" onClick={() => { setMenu(false); setTab("chats"); setGroup(g); setPicking(true); setPicked([]); setQ(""); }}>{g ? "New group" : "New chat"}</button>)}</div>}
+      <nav className="soft relative grid grid-cols-2 rounded-full p-1 text-sm font-semibold"><i aria-hidden className={`mine absolute inset-y-1 left-1 w-[calc(50%-.25rem)] rounded-full transition-transform duration-300 ${tab === "friends" ? "translate-x-full" : ""}`} />
+        {(["chats", "friends"] as const).map(t => { const n = t === "chats" ? box.filter(c => c.unread).length : pals.filter(p => p.status === "pending" && !p.sent).length; return <button key={t} className="relative py-2 capitalize" onClick={() => { setTab(t); setPicking(false); }}>{t}{n > 0 && <b className="badge ml-2">{n}</b>}</button>; })}</nav>
+      {err && !active && <button role="alert" className="pop soft rounded-xl p-2 text-sm text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
       {tab === "friends" ? <>
-        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; friend(String(new FormData(f).get("n")).trim(), "add"); f.reset(); }}><input name="n" className="field min-w-0" placeholder="Friend’s username" aria-label="Friend’s username" required /><button className="btn whitespace-nowrap">Add friend</button></form>
-        <button className="underline" onClick={invite}>Share my invite link</button>
-        <div className="flex-1 space-y-2 overflow-y-auto">{!pals.length && <p className="muted">Add a friend by username. Once they accept, chat with one tap.</p>}
-          {pals.map(p => <div key={p.name} className="flex items-center gap-2 rounded-2xl soft p-2"><Av n={p.name} src={p.p.avatar} /><div className="min-w-0 flex-1"><b className="block truncate">{p.p.display_name || p.name}</b><span className="muted block truncate text-xs">@{p.name}{p.p.status && `, ${p.p.status}`}</span>
-            <div className="flex gap-3 text-xs accent">
-              {p.status === "accepted" && <button onClick={() => start([p.name])}>Message</button>}
-              {p.status === "pending" && (p.sent ? <span>Request sent</span> : <button onClick={() => friend(p.name, "add")}>Accept</button>)}
-              <button onClick={() => friend(p.name, "remove")}>{p.status === "blocked" ? "Unblock" : "Remove"}</button>
-              {p.status !== "blocked" && <button onClick={() => friend(p.name, "block")}>Block</button>}</div></div></div>)}</div>
-      </> : <>
-        <div className="flex gap-2">{picking ? <button className="btn flex-1" onClick={() => setPicking(false)}>Cancel</button> : [false, true].map(g => <button key={String(g)} className="btn flex-1" onClick={() => { setGroup(g); setPicking(true); setPicked([]); setQ(""); }}>{g ? "👥 New group" : "New chat"}</button>)}</div>
-        <input className="field" placeholder={picking ? "Search friends" : "Search chats"} aria-label="Search" value={q} onChange={e => setQ(e.target.value)} />
-        {picking ? <form className="flex min-h-0 flex-1 flex-col gap-2" onSubmit={e => { e.preventDefault(); start(picked, String(new FormData(e.currentTarget).get("title"))); }}>
-          <div className="flex-1 overflow-y-auto">{pals.filter(p => p.status === "accepted" && p.name.includes(q.toLowerCase())).map(p => <label key={p.name} className="flex items-center gap-3 p-2"><input type={group ? "checkbox" : "radio"} checked={picked.includes(p.name)} onChange={e => setPicked(e.target.checked ? [...(group ? picked : []), p.name] : picked.filter(x => x !== p.name))} /><Av n={p.name} />{p.name}</label>)}
-            {!pals.some(p => p.status === "accepted") && <p>Add friends first, in the Friends tab.</p>}</div>
+        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; friend(String(new FormData(f).get("n")).trim(), "add"); f.reset(); }}><input name="n" className="field min-w-0" placeholder="Add by username" aria-label="Friend’s username" required /><button className="btn">Add</button></form>
+        <button className="accent text-sm font-semibold" onClick={invite}>Share my invite link</button>
+        <div className="scroll flex-1 space-y-2 overflow-y-auto">{!pals.length && <p className="muted py-8 text-center">Add a friend by username to start chatting.</p>}
+          {pals.map(p => <div key={p.name} className="rise soft flex items-center gap-3 rounded-2xl p-3"><Av n={p.name} src={p.p.avatar} /><div className="min-w-0 flex-1"><b className="block truncate">{p.p.display_name || p.name}</b><span className="muted block truncate text-xs">@{p.name}</span>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+              {p.status === "accepted" && <button className="chip mine" onClick={() => start([p.name])}>Message</button>}
+              {p.status === "pending" && (p.sent ? <span className="muted py-1">Request sent</span> : <button className="chip mine" onClick={() => friend(p.name, "add")}>Accept</button>)}
+              <button className="chip" onClick={() => friend(p.name, "remove")}>{p.status === "blocked" ? "Unblock" : "Remove"}</button>
+              {p.status !== "blocked" && <button className="chip" onClick={() => friend(p.name, "block")}>Block</button>}</div></div></div>)}</div>
+      </> : picking ? <form className="pop flex min-h-0 flex-1 flex-col gap-2" onSubmit={e => { e.preventDefault(); start(picked, String(new FormData(e.currentTarget).get("title"))); }}>
+          <div className="flex justify-between"><b>{group ? "New group" : "New chat"}</b><button type="button" className="accent text-sm" onClick={() => setPicking(false)}>Cancel</button></div>
+          <div className="scroll flex-1 overflow-y-auto">{pals.filter(p => p.status === "accepted" && p.name.includes(q.toLowerCase())).map(p => <label key={p.name} className="row flex cursor-pointer items-center gap-3 rounded-2xl p-2"><Av n={p.name} src={p.p.avatar} /><span className="flex-1 truncate">{p.p.display_name || p.name}</span><input type={group ? "checkbox" : "radio"} checked={picked.includes(p.name)} onChange={e => setPicked(e.target.checked ? [...(group ? picked : []), p.name] : picked.filter(x => x !== p.name))} /></label>)}
+            {!pals.some(p => p.status === "accepted") && <p className="muted">Add friends first, in the Friends tab.</p>}</div>
           {group ? <input name="title" className="field" placeholder="Group name" aria-label="Group name" required /> : <input type="hidden" name="title" value="" />}
           <button className="btn" disabled={!picked.length}>{group ? "Create group" : "Start chat"}</button></form>
-        : <div className="flex-1 space-y-1 overflow-y-auto">{!chats.length && <p className="muted">No chats yet. Tap New chat.</p>}
-          {chats.map(c => <button key={c.id} onClick={() => open(c.id)} className={`flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:soft ${c.id === active ? "soft" : ""}`}><Av n={label(c.id)} src={pic(c.id)} />
-            <span className="min-w-0 flex-1"><b className="block truncate">{label(c.id)}</b><span className="block truncate text-sm muted">{c.body ?? "Say hello"}</span></span>
-            <span className="text-right text-[11px]">{c.at && clock(c.at)}{c.unread > 0 && <b className="ml-auto mt-1 block w-fit rounded-full mark px-2 text-neutral-900">{c.unread}</b>}</span></button>)}</div>}
+      : <>
+        <div className="flex gap-2 text-xs">{[false, true].map(u => <button key={String(u)} className={`chip ${unreadOnly === u ? "mine" : ""}`} aria-pressed={unreadOnly === u} onClick={() => setUnreadOnly(u)}>{u ? "Unread" : "All"}</button>)}</div>
+        <div className="scroll -mx-1 flex-1 space-y-1 overflow-y-auto px-1">{!chats.length && <p className="muted py-8 text-center">No chats yet. Press + to start one.</p>}
+          {chats.filter(c => !unreadOnly || c.unread).map((c, i) => <button key={c.id} onClick={() => open(c.id)} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`rise row flex w-full items-center gap-3 rounded-2xl p-3 text-left ${c.id === active ? "current" : ""}`}><Av n={label(c.id)} src={pic(c.id)} />
+            <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{label(c.id)}</b><small className="muted">{c.at && when(c.at)}</small></span>
+              <span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${c.unread ? "font-semibold" : "muted"}`}>{c.body ?? "Say hello"}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</span></span></button>)}</div>
       </>}
     </aside>
     <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
-      {!active ? <div className="m-auto text-center"><p className="text-6xl font-bold accent">আলাপ</p><p className="mt-3 muted">Choose a chat to start talking.</p></div> : <>
-        <header className="flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}>←</button><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} />
+      {!active ? <div className="rise m-auto px-6 text-center"><p className="float accent text-7xl font-extrabold">আলাপ</p><p className="muted mt-4">Pick a conversation, or start a new one.</p><button className="btn mt-6" onClick={() => { setTab("chats"); setMenu(true); }}>Start a conversation</button></div> : <>
+        <header className="flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}><Icon n="back" /></button><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} />
           <div className="min-w-0 flex-1"><b className="block truncate">{label(active)}</b><p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
-          <button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}>🔍</button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}>ⓘ</button><button className="icon" aria-label="Leave chat" title="Leave chat" onClick={leave}>🚪</button></header>
+          <button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}><Icon n="search" /></button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}><Icon n="info" /></button><button className="icon" aria-label="Leave chat" title="Leave chat" onClick={leave}><Icon n="exit" /></button></header>
         {info && <div className="pop max-h-[45%] space-y-2 overflow-y-auto border-b line soft p-3 text-sm">
           <b>Members</b><div className="flex flex-wrap gap-3">{inChat(active).map(m => <span key={m.user_id} className="flex items-center gap-1"><Av n={m.profiles.username} src={m.profiles.avatar} /><span>{m.profiles.display_name || m.profiles.username}<small className="muted block">{m.profiles.status}</small></span></span>)}</div>
           {conv?.is_group && <>
@@ -325,7 +338,7 @@ export default function Chat() {
               <article tabIndex={0} onClick={() => { setSel(sel === m.id ? "" : m.id); setSure(""); }} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop w-fit max-w-[82%] break-words rounded-2xl px-4 py-2 shadow-lg ${own ? "ml-auto rounded-br-sm mine" : "rounded-bl-md soft"}`}>
                 {!own && first && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
                 {quoted && <p className="border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
-                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <audio src={m.url} controls className="max-w-full" /> : null)}
+                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-72 cursor-zoom-in rounded-2xl transition hover:brightness-110" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <audio src={m.url} controls className="max-w-full" /> : null)}
                 {m.file_path && <button className="block text-sm underline" onClick={() => download(m)}>⬇ {m.file_name}</button>}
                 {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
@@ -343,15 +356,29 @@ export default function Chat() {
         {fresh && <button className="btn absolute bottom-24 left-1/2 -translate-x-1/2" onClick={() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" })}>New messages ↓</button>}
         {(reply || edit) && <p className="truncate px-4 text-sm"><button className="underline" onClick={() => { setReply(undefined); setEdit(undefined); setText(""); }}>Cancel</button> {edit ? "Editing message" : `Replying to: ${reply!.body || reply!.file_name}`}</p>}
         {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
-        <form onSubmit={e => { e.preventDefault(); send(); }} className="flex items-end gap-2 p-3">
-          <label className="icon" title="Attach a file">📎<input type="file" aria-label="Attach a file" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-          <button type="button" className={`icon ${recording ? "animate-pulse !bg-rose-600" : ""}`} aria-label={recording ? "Stop recording" : "Record voice message"} disabled={!!edit} onClick={voice}>{recording ? "■" : "🎤"}</button>
-          <button type="button" className="icon" aria-label="Create poll" onClick={poll}>📊</button>
+        {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
+        <form onSubmit={e => { e.preventDefault(); setEmoji(false); send(); }} className="line flex items-end gap-1 border-t p-3">
+          <button type="button" className="icon" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Icon n="smile" /></button>
+          <label className="icon" title="Attach a file"><Icon n="clip" /><input type="file" aria-label="Attach a file" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          <button type="button" className={`icon ${recording ? "animate-pulse !bg-rose-600" : ""}`} aria-label={recording ? "Stop recording" : "Record voice message"} disabled={!!edit} onClick={voice}><Icon n={recording ? "stop" : "mic"} /></button>
+          <button type="button" className="icon" aria-label="Create poll" onClick={poll}><Icon n="poll" /></button>
           <textarea rows={Math.min(5, text.split("\n").length)} className="field min-w-0 resize-none" aria-label="Message" placeholder="Write a message" value={text} onChange={e => type(e.target.value)}
             onPaste={e => { const f = e.clipboardData.files[0]; if (f && !edit) { e.preventDefault(); setFile(f); } }}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
-          <button className="btn" disabled={busy}>{busy ? "…" : edit ? "Save" : "Send"}</button>
+          <button className="btn !px-3" aria-label={edit ? "Save" : "Send"} disabled={busy}>{busy ? "…" : edit ? "Save" : <Icon n="send" />}</button>
         </form></>}
     </section>
+    {editing && profile && <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setEditing(false)}>
+      <form onSubmit={saveProfile} onClick={e => e.stopPropagation()} className="sheet panel line scroll max-h-full w-full max-w-sm space-y-4 overflow-y-auto rounded-3xl border p-6">
+        <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Your profile</h2><button type="button" className="icon" aria-label="Close" onClick={() => setEditing(false)}>✕</button></div>
+        <label className="flex cursor-pointer flex-col items-center gap-2"><span className="scale-150 py-3"><Av n={profile.display_name || myName} src={profile.avatar} /></span><span className="accent text-sm font-semibold">Change photo (up to 2 MB)</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="muted w-full text-xs" /></label>
+        <label className="block text-sm">Display name<input name="display_name" className="field mt-1" maxLength={40} defaultValue={profile.display_name ?? ""} placeholder={myName} /></label>
+        <label className="block text-sm">Status<input name="status" className="field mt-1" maxLength={100} defaultValue={profile.status ?? ""} placeholder="What’s on your mind?" /></label>
+        {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
+        <button className="btn w-full">Save profile</button>
+        <div className="flex items-center justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Violet", "Sunset", "Forest"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-violet-600", "bg-orange-500", "bg-emerald-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
+        <button type="button" className="row soft w-full rounded-2xl p-3 text-sm" onClick={notify}>Turn on notifications</button>
+        <button type="button" className="w-full text-sm text-rose-300" onClick={logout}>Log out</button></form></div>}
+    {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
   </main>;
 }

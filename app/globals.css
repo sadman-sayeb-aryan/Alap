@@ -22,3 +22,16 @@ body{background:radial-gradient(at 8% 0,var(--a),transparent 55%),radial-gradien
 .tilt{transform:perspective(900px) rotateY(-14deg) rotateX(6deg);transform-style:preserve-3d;transition:transform .5s}.tilt:hover{transform:perspective(900px)}
 .lift{transition:transform .3s}.lift:hover{transform:perspective(700px) rotateX(8deg) translateY(-8px)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@layer components{
+.panel{background:#1b1440}
+.row{transition:background .2s,transform .2s}.row:hover{background:var(--soft);transform:translateX(3px)}
+.current{background:var(--soft);box-shadow:inset 3px 0 0 var(--brand)}
+.chip{@apply rounded-full px-3 py-1 font-semibold transition hover:brightness-125;background:var(--soft)}.chip.mine{background:linear-gradient(135deg,var(--brand),#7c3aed)}
+.badge{@apply inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px];background:var(--brand);color:#fff}
+}
+.scroll,[aria-live]{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes sheet{from{opacity:0;transform:translateY(30px) scale(.94)}}
+.rise{animation:rise .4s ease-out backwards}
+.sheet{animation:sheet .35s cubic-bezier(.2,.9,.3,1.2) backwards}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
