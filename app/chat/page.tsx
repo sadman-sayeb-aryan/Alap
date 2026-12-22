@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
 import Call from "./Call";
-import { ask, Dialog, Voice, gestures } from "./Extras";
+import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
 type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
@@ -46,7 +46,9 @@ export default function Chat() {
   const room = useRef<RealtimeChannel | null>(null), list = useRef<HTMLDivElement>(null), bottom = useRef(true), current = useRef(""), timer = useRef<number>(undefined), seen = useRef(""), limit = useRef(100), rec = useRef<MediaRecorder | null>(null);
   const [group, setGroup] = useState(false), [info, setInfo] = useState(false), [recording, setRecording] = useState(false);
 
+  const [prefs, setPrefs] = useState<Record<string, { muted: boolean; archived: boolean; cleared_at: string | null }>>({}), [archive, setArchive] = useState(false);
   const load = useCallback(async () => {
+    db.from("chat_prefs").select("conversation_id,muted,archived,cleared_at").then(({ data }) => setPrefs(Object.fromEntries((data ?? []).map(p => [p.conversation_id, p]))));
     const [m, i, f] = await Promise.all([
       db.from("members").select("conversation_id,user_id,last_read_at,profiles(username,display_name,status,avatar),conversations(title,is_group,pinned)"),
       db.rpc("inbox"),
@@ -55,7 +57,8 @@ export default function Chat() {
     setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]);
   }, []);
   const loadMsgs = useCallback(async (id: string) => {
-    const { data, error } = await db.from("messages").select("*,reactions(user_id,emoji),votes(user_id,option)").eq("conversation_id", id).order("created_at", { ascending: false }).limit(limit.current);
+    const pref = await db.from("chat_prefs").select("cleared_at").eq("conversation_id", id).maybeSingle();
+    const { data, error } = await db.from("messages").select("*,reactions(user_id,emoji),votes(user_id,option)").eq("conversation_id", id).gt("created_at", pref.data?.cleared_at ?? "1970-01-01").order("created_at", { ascending: false }).limit(limit.current);
     if (error) return setErr(error.message);
     const out = await Promise.all((data as Msg[]).reverse().map(sign));
     if (current.current === id) setMsgs(out);
@@ -147,6 +150,8 @@ export default function Chat() {
     if (mine && !document.hidden && last.sender_id !== me && new Date(last.created_at) > new Date(mine.last_read_at))
       db.from("members").update({ last_read_at: last.created_at }).match({ conversation_id: active, user_id: me }).then(() => setBox(x => x.map(b => b.id === active ? { ...b, unread: 0 } : b)));
   }, [msgs, members, me, active, load]);
+  const typing = online.filter(o => o.typing && o.id !== me).map(o => o.name).join(", ");
+  useEffect(() => { if (typing && bottom.current) list.current?.scrollTo({ top: list.current.scrollHeight }); }, [typing]);
   useEffect(() => {
     if (!file) return setPreview("");
     const u = URL.createObjectURL(file); setPreview(u); return () => URL.revokeObjectURL(u);
@@ -158,8 +163,15 @@ export default function Chat() {
   const chats = [...box].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).filter(c => label(c.id).toLowerCase().includes(q.toLowerCase()));
   const pals = friends.map(f => { const sent = f.user_id === me; return { name: (sent ? f.b : f.a).username, status: f.status, sent, p: sent ? f.b : f.a }; });
   const pic = (id: string) => { const o = inChat(id).filter(m => m.user_id !== me); return o.length === 1 && !o[0].conversations.is_group ? o[0].profiles.avatar : null; };
-  const typing = online.filter(o => o.typing && o.id !== me).map(o => o.name).join(", ");
 
+  async function setPref(id: string, change: object) {
+    const { error } = await db.from("chat_prefs").upsert({ user_id: me, conversation_id: id, ...change });
+    if (error) setErr(error.message); else load();
+  }
+  async function wipe(id: string) {
+    if (await ask({ title: "Delete this chat for you?", ok: "Delete" })) { await setPref(id, { cleared_at: new Date().toISOString(), archived: false }); if (active === id) history.back(); }
+  }
+  const shown = (c: Box) => { const p = prefs[c.id]; return (!p?.cleared_at || (!!c.at && new Date(c.at) > new Date(p.cleared_at))) && !!p?.archived === archive; };
   function open(id: string) {
     if (!active) history.pushState(null, ""); setActive(id);
   }
@@ -308,26 +320,26 @@ export default function Chat() {
           {group ? <input name="title" className="field" placeholder="Group name" aria-label="Group name" required /> : <input type="hidden" name="title" value="" />}
           <button className="btn" disabled={!picked.length}>{group ? "Create group" : "Start chat"}</button></form>
       : <>
-        <div className="flex gap-2 text-xs">{[false, true].map(u => <button key={String(u)} className={`chip ${unreadOnly === u ? "mine" : ""}`} aria-pressed={unreadOnly === u} onClick={() => setUnreadOnly(u)}>{u ? "Unread" : "All"}</button>)}</div>
+        <div className="flex gap-2 text-xs">{[false, true].map(u => <button key={String(u)} className={`chip ${unreadOnly === u ? "mine" : ""}`} aria-pressed={unreadOnly === u} onClick={() => setUnreadOnly(u)}>{u ? "Unread" : "All"}</button>)}<button className={`chip ${archive ? "mine" : ""}`} aria-pressed={archive} onClick={() => setArchive(!archive)}>Archived</button></div>
         <div className="scroll -mx-1 flex-1 space-y-1 overflow-y-auto px-1">{!chats.length && <p className="muted py-8 text-center">No chats yet. Press + to start one.</p>}
-          {chats.filter(c => !unreadOnly || c.unread).map((c, i) => <button key={c.id} onClick={() => open(c.id)} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`rise row flex w-full items-center gap-3 rounded-2xl p-3 text-left ${c.id === active ? "current" : ""}`}><Av n={label(c.id)} src={pic(c.id)} />
-            <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{label(c.id)}</b><small className="muted">{c.at && when(c.at)}</small></span>
-              <span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${c.unread ? "font-semibold" : "muted"}`}>{c.body ?? "Say hello"}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</span></span></button>)}</div>
+          {chats.filter(c => shown(c) && (!unreadOnly || c.unread)).map((c, i) => <Swipe key={c.id} actions={[[prefs[c.id]?.muted ? "Unmute" : "Mute", "bg-slate-600", () => setPref(c.id, { muted: !prefs[c.id]?.muted })], [archive ? "Unarchive" : "Archive", "bg-amber-600", () => setPref(c.id, { archived: !archive })], ["Delete", "bg-rose-600", () => wipe(c.id)]]}><button onClick={() => open(c.id)} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`rise row flex w-full items-center gap-3 rounded-2xl p-3 text-left ${c.id === active ? "current" : ""}`}><Av n={label(c.id)} src={pic(c.id)} />
+            <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{label(c.id)}{prefs[c.id]?.muted && " 🔕"}</b><small className="muted">{c.at && when(c.at)}</small></span>
+              <span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${c.unread ? "font-semibold" : "muted"}`}>{c.body ?? "Say hello"}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</span></span></button></Swipe>)}</div>
       </>}
-      <nav aria-label="Main" className="line -mx-4 -mb-4 grid grid-cols-4 border-t px-2 py-2 text-xs">{([["chats", "Chats", box.filter(c => c.unread).length], ["phone", "Calls", 0], ["friends", "Friends", pals.filter(p => p.status === "pending" && !p.sent).length], ["user", "Profile", 0]] as const).map(([icon, name, n]) => { const on = name.toLowerCase() === tab;
+      <nav aria-label="Main" className="line -mx-4 -mb-4 grid grid-cols-4 border-t px-2 py-2 text-xs">{([["chats", "Chats", box.filter(c => c.unread && !prefs[c.id]?.muted && !prefs[c.id]?.archived).length], ["phone", "Calls", 0], ["friends", "Friends", pals.filter(p => p.status === "pending" && !p.sent).length], ["user", "Profile", 0]] as const).map(([icon, name, n]) => { const on = name.toLowerCase() === tab;
         return <button key={name} aria-current={on ? "page" : undefined} className={`tab ${on ? "on" : ""}`} onClick={() => { if (name === "Profile") return setEditing(true); setTab(name.toLowerCase() as typeof tab); setPicking(false); setMenu(false); setQ(""); }}><span className="relative"><Icon n={icon} />{n > 0 && <b className="badge absolute -right-3 -top-2">{n}</b>}</span>{name}</button>; })}</nav>
     </aside>
     <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
       {!active ? <div className="rise m-auto px-6 text-center"><p className="float accent text-7xl font-extrabold">আলাপ</p><p className="muted mt-4">Pick a conversation, or start a new one.</p><button className="btn mt-6" onClick={() => { setTab("chats"); setMenu(true); }}>Start a conversation</button></div> : <>
         <header className="flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}><Icon n="back" /></button><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} />
-          <div className="min-w-0 flex-1"><b className="block truncate">{label(active)}</b><p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
+          <div className="min-w-0 flex-1 cursor-pointer" role="button" tabIndex={0} aria-expanded={info} onClick={() => setInfo(!info)} onKeyDown={e => e.key === "Enter" && setInfo(!info)}><b className="block truncate">{label(active)}</b><p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
           {peer && <button className="icon" aria-label="Voice call" title="Voice call" onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: peer, name: label(active) } }))}><Icon n="phone" /></button>}<button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}><Icon n="search" /></button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}><Icon n="info" /></button><button className="icon !hidden md:!grid" aria-label="Leave chat" title="Leave chat" onClick={leave}><Icon n="exit" /></button></header>
-        {info && <div className="pop max-h-[45%] space-y-2 overflow-y-auto border-b line soft p-3 text-sm">
+        {info && <div className="pop max-h-[65%] space-y-2 overflow-y-auto border-b line soft p-3 text-sm">
           <button className="chip float-right text-rose-300 md:hidden" onClick={leave}>Leave chat</button><b>Members</b><div className="flex flex-wrap gap-3">{inChat(active).map(m => <span key={m.user_id} className="flex items-center gap-1"><Av n={m.profiles.username} src={m.profiles.avatar} /><span>{m.profiles.display_name || m.profiles.username}<small className="muted block">{m.profiles.status}</small></span></span>)}</div>
           {conv?.is_group && <>
             <button className="underline" onClick={async () => { const t = (await ask({ title: "Rename group", fields: ["New group name"], ok: "Save" }))?.[0]; if (t) rpc("group_rename", { c: active, title: t }); }}>Rename group</button>
             <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="m-1 rounded-full soft px-3 py-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p></>}
-          <b className="block">Shared files</b>{msgs.filter(m => m.file_path).map(m => <button key={m.id} className="block underline" onClick={() => download(m)}>{m.file_name}</button>)}
+          <Shared key={active} chat={active} zoom={setZoom} download={download} />
         </div>}
         {conv?.pinned && msgs.some(m => m.id === conv.pinned) && <div className="flex gap-2 mark px-4 py-2 text-sm"><span className="min-w-0 flex-1 truncate"><Icon n="pin" /> {msgs.find(m => m.id === conv.pinned)?.body || "Pinned file"}</span><button className="underline" onClick={() => rpc("pin", { c: active, m: null })}>Unpin</button></div>}
         {find !== undefined && <input autoFocus className="field" placeholder="Search recent messages" aria-label="Search messages" value={find} onChange={e => setFind(e.target.value)} />}
@@ -340,11 +352,11 @@ export default function Chat() {
             const others = inChat(active).filter(x => x.user_id !== me), read = others.length > 0 && others.every(x => new Date(x.last_read_at) >= new Date(m.created_at));
             if (find && !(m.body || m.file_name || "").toLowerCase().includes(find.toLowerCase())) return null;
             const next = msgs[i + 1], last = !next || next.sender_id !== m.sender_id || new Date(next.created_at).toDateString() !== day;
-            return <div key={m.id} className={first ? "mt-4" : "mt-0.5"}>
+            return <div key={m.id} id={"m" + m.id} className={first ? "mt-4" : "mt-0.5"}>
               {newDay && <p className="mx-auto mb-3 w-fit rounded-full soft px-3 py-1 text-xs">{day === new Date().toDateString() ? "Today" : new Date(m.created_at).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</p>}
               <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, () => { setReply(m); setEdit(undefined); }, () => { if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); })} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
-                {quoted && <p className="border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
+                {quoted && <p onClick={e => { e.stopPropagation(); document.getElementById("m" + quoted.id)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="cursor-pointer border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
                 {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-72 cursor-zoom-in rounded-2xl transition hover:brightness-110" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
                 {m.file_path && <button className="block text-sm underline" onClick={() => download(m)}>⬇ {m.file_name}</button>}
                 {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;

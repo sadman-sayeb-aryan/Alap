@@ -11,7 +11,9 @@ Deno.serve(async req => {
     db.from("members").select("user_id").eq("conversation_id", m.conversation_id).neq("user_id", m.sender_id),
     db.from("friends").select("user_id,friend_id").eq("status", "blocked").or(`user_id.eq.${m.sender_id},friend_id.eq.${m.sender_id}`)]);
   const blocked = new Set(blocks.data?.flatMap(b => [b.user_id, b.friend_id]));
-  const ids = (members.data ?? []).map(x => x.user_id).filter(id => !blocked.has(id));
+  const quiet = await db.from("chat_prefs").select("user_id").eq("conversation_id", m.conversation_id).eq("muted", true);
+  const muted = new Set(quiet.data?.map(x => x.user_id));
+  const ids = (members.data ?? []).map(x => x.user_id).filter(id => !blocked.has(id) && !muted.has(id));
   const { data: subs } = await db.from("push_subs").select("endpoint,sub").in("user_id", ids);
   const note = JSON.stringify({ title: who.data?.display_name || who.data?.username || "Alap", body: (m.body || m.file_name || "New message").slice(0, 140), chat: m.conversation_id });
   await Promise.all((subs ?? []).map(s => webpush.sendNotification(s.sub, note).catch(async e => {

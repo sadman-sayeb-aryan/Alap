@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { db } from "../lib";
 type Ask = { title: string; fields?: string[]; required?: number; ok: string; done: (v: string[] | null) => void };
 let show: (a: Ask) => void;
 export const ask = (a: Omit<Ask, "done">) => new Promise<string[] | null>(done => show({ ...a, done }));
@@ -52,4 +53,39 @@ export function gestures(open: () => void, reply: () => void, heart: () => void)
       } else tap = Date.now();
     },
   };
+}
+
+export function Swipe({ children, actions }: { children: React.ReactNode; actions: [string, string, () => void][] }) {
+  const [dx, setDx] = useState(0), s = useRef({ x: 0, y: 0, from: 0, moved: false }), W = 210;
+  return <div className="relative shrink-0 overflow-hidden rounded-2xl" onContextMenu={e => { e.preventDefault(); setDx(dx ? 0 : -W); }}
+    onTouchStart={e => { s.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, from: dx, moved: false }; }}
+    onTouchMove={e => { const x = e.touches[0].clientX - s.current.x, y = e.touches[0].clientY - s.current.y;
+      if (Math.abs(x) > 10 && Math.abs(x) > Math.abs(y)) s.current.moved = true;
+      if (s.current.moved) setDx(Math.max(-W, Math.min(0, s.current.from + x))); }}
+    onTouchEnd={() => { if (s.current.moved) setDx(d => d < -W / 3 ? -W : 0); }}
+    onClickCapture={e => { if (s.current.moved) { s.current.moved = false; e.stopPropagation(); } }}>
+    {dx < 0 && <div className="absolute inset-y-0 right-0 flex" style={{ width: W }}>{actions.map(([label, color, run]) =>
+      <button key={label} className={`flex-1 text-xs font-semibold text-white ${color}`} onClick={() => { setDx(0); run(); }}>{label}</button>)}</div>}
+    <div style={{ translate: `${dx}px`, touchAction: "pan-y", transition: "translate .2s" }}>{children}</div>
+  </div>;
+}
+
+type F = { id: string; file_path: string; file_name: string; file_type: string | null; url?: string };
+export function Shared({ chat, zoom, download }: { chat: string; zoom: (u: string) => void; download: (m: any) => void }) {
+  const [files, set] = useState<F[]>();
+  useEffect(() => {
+    (async () => {
+      const p = await db.from("chat_prefs").select("cleared_at").eq("conversation_id", chat).maybeSingle();
+      let q = db.from("messages").select("id,file_path,file_name,file_type").eq("conversation_id", chat).not("file_path", "is", null).order("created_at", { ascending: false }).limit(200);
+      if (p.data?.cleared_at) q = q.gt("created_at", p.data.cleared_at);
+      const rows = ((await q).data ?? []) as F[];
+      set(await Promise.all(rows.map(async f => f.file_type?.startsWith("image/") ? { ...f, url: (await db.storage.from("media").createSignedUrl(f.file_path, 3600)).data?.signedUrl } : f)));
+    })();
+  }, [chat]);
+  if (!files) return <p className="muted">Loading shared files…</p>;
+  const pics = files.filter(f => f.url), docs = files.filter(f => !f.url);
+  return <div className="space-y-2"><b className="block">Photos</b>
+    {pics.length ? <div className="grid grid-cols-3 gap-1 sm:grid-cols-5">{pics.map(f => <button key={f.id} onClick={() => zoom(f.url!)}><img src={f.url} alt={f.file_name} className="aspect-square w-full rounded-lg object-cover" /></button>)}</div> : <p className="muted">No photos yet.</p>}
+    <b className="block">Documents and media</b>
+    {docs.length ? docs.map(f => <button key={f.id} className="soft block w-full truncate rounded-xl px-3 py-2 text-left" onClick={() => download(f)}>⬇ {f.file_name}</button>) : <p className="muted">No documents yet.</p>}</div>;
 }
