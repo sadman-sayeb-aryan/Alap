@@ -8,13 +8,13 @@ export default function Auth() {
     e.preventDefault(); setBusy(true); setMsg("");
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     const r = mode === "signup" ? await db.auth.signUp({ email: f.email, password: f.password, options: { data: { username: f.username.toLowerCase() } } })
-      : mode === "forgot" ? await db.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin + "/auth?mode=reset" })
+      : mode === "forgot" ? await db.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin + "/Alap/auth/?mode=reset" })
       : mode === "reset" ? await db.auth.updateUser({ password: f.password })
       : await db.auth.signInWithPassword({ email: f.email, password: f.password });
     setBusy(false);
     if (r.error) return setMsg(r.error.message);
     const { data } = await db.auth.getSession();
-    if (data.session) location.href = "/chat"; else setMsg("Check your email to continue.");
+    if (data.session) location.href = "/Alap/chat/"; else setMsg("Check your email to continue.");
   }
   const title: Record<string, string> = { signin: "Sign in", signup: "Create account", forgot: "Send reset link", reset: "Save new password" };
   return <main className="grid min-h-dvh place-items-center p-4"><form onSubmit={submit} className="glass w-full max-w-sm space-y-3 p-8">

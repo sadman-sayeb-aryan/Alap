@@ -42,3 +42,6 @@ insert into storage.buckets(id,name,public,file_size_limit) values('media','medi
 create policy media_read on storage.objects for select to authenticated using(bucket_id='media' and public.is_member(((storage.foldername(name))[1])::uuid));
 create policy media_add on storage.objects for insert to authenticated with check(bucket_id='media' and public.is_member(((storage.foldername(name))[1])::uuid));
 alter publication supabase_realtime add table messages, members;
+
+grant select on profiles, conversations, members, messages to authenticated;
+grant insert, delete on messages to authenticated;
