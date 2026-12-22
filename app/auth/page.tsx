@@ -1,32 +1,96 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { db } from "../lib";
+type Mode = "signin" | "signup" | "forgot" | "reset";
+const text: Record<Mode, [string, string, string]> = {
+  signin: ["Welcome back", "Sign in to see your chats.", "Sign in"],
+  signup: ["Create your account", "Pick a username your friends can find.", "Create account"],
+  forgot: ["Reset your password", "We’ll email you a reset link.", "Send reset link"],
+  reset: ["Choose a new password", "Use at least 8 characters.", "Save new password"],
+};
+
 export default function Auth() {
-  const [mode, setMode] = useState("signin"), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
-  useEffect(() => setMode(new URLSearchParams(location.search).get("mode") ?? "signin"), []);
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setBusy(true); setMsg("");
-    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    if (mode === "signup" && (await db.rpc("username_free", { name: f.username.toLowerCase() })).data === false) { setBusy(false); return setMsg("Username already taken. Try another one."); }
-    const r = mode === "signup" ? await db.auth.signUp({ email: f.email, password: f.password, options: { data: { username: f.username.toLowerCase() } } })
-      : mode === "forgot" ? await db.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin + "/Alap/auth/?mode=reset" })
-      : mode === "reset" ? await db.auth.updateUser({ password: f.password })
-      : await db.auth.signInWithPassword({ email: f.email, password: f.password });
+  const [mode, setMode] = useState<Mode>("signin"), [busy, setBusy] = useState(false), [show, setShow] = useState(false), [caps, setCaps] = useState(false);
+  const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [name, setName] = useState("");
+  const [free, setFree] = useState<boolean>(), [note, setNote] = useState<{ ok: boolean; t: string }>(), [resend, setResend] = useState(false);
+
+  useEffect(() => {
+    const m = new URLSearchParams(location.search).get("mode") as Mode | null;
+    if (m && m in text) setMode(m);
+    if (m !== "reset") db.auth.getSession().then(({ data }) => { if (data.session) location.href = "/Alap/chat/"; });
+  }, []);
+  const valid = /^[a-z0-9_]{3,20}$/.test(name);
+  useEffect(() => {
+    setFree(undefined); if (mode !== "signup" || !valid) return;
+    let live = true;
+    const t = setTimeout(async () => { const { data } = await db.rpc("username_free", { name }); if (live && typeof data === "boolean") setFree(data); }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [name, mode, valid]);
+
+  const go = (m: Mode) => { setMode(m); setNote(undefined); setPassword(""); setResend(false); };
+  const score = [password.length >= 8, password.length >= 12, /[a-z]/.test(password) && /[A-Z]/.test(password), /[\d\W_]/.test(password)].filter(Boolean).length;
+  const fresh = mode === "signup" || mode === "reset";
+  const back = () => location.origin + "/Alap/auth/";
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (mode === "signup" && free === false) return setNote({ ok: false, t: "That username is taken. Try another one." });
+    setBusy(true); setNote(undefined); setResend(false);
+    try {
+      const r = mode === "signup" ? await db.auth.signUp({ email, password, options: { data: { username: name }, emailRedirectTo: back() } })
+        : mode === "forgot" ? await db.auth.resetPasswordForEmail(email, { redirectTo: back() + "?mode=reset" })
+        : mode === "reset" ? await db.auth.updateUser({ password })
+        : await db.auth.signInWithPassword({ email, password });
+      if (r.error) {
+        const m = r.error.message;
+        if (/not confirmed/i.test(m)) setResend(true);
+        setNote({ ok: false, t: /invalid login/i.test(m) ? "Wrong email or password." : m });
+      } else if (mode === "forgot") setNote({ ok: true, t: "If that email has an account, a reset link is on its way." });
+      else if ((await db.auth.getSession()).data.session) location.href = "/Alap/chat/";
+      else { setResend(true); setNote({ ok: true, t: `Check ${email} for a confirmation link.` }); }
+    } catch { setNote({ ok: false, t: "Couldn’t connect. Check your internet and try again." }); }
     setBusy(false);
-    if (r.error) return setMsg(r.error.message);
-    const { data } = await db.auth.getSession();
-    if (data.session) location.href = "/Alap/chat/"; else setMsg("Check your email to continue.");
   }
-  const title: Record<string, string> = { signin: "Sign in", signup: "Create account", forgot: "Send reset link", reset: "Save new password" };
-  return <main className="grid min-h-dvh place-items-center p-4"><form onSubmit={submit} className="glass w-full max-w-sm space-y-3 p-8">
-    <h1 className="text-2xl font-bold">{title[mode]}</h1>
-    {mode === "signup" && <input className="field" name="username" placeholder="Username" aria-label="Username" pattern="[A-Za-z0-9_]{3,20}" required />}
-    {mode !== "reset" && <input className="field" name="email" type="email" placeholder="Email" aria-label="Email" required />}
-    {mode !== "forgot" && <input className="field" name="password" type="password" placeholder="Password" aria-label="Password" minLength={8} required />}
-    <button className="btn w-full" disabled={busy}>{busy ? "Working…" : title[mode]}</button>
-    <p role="status" className="text-sm accent">{msg}</p>
-    <div className="flex justify-between text-sm underline">
-      <button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? "Create account" : "Back to sign in"}</button>
-      <button type="button" onClick={() => setMode("forgot")}>Forgot password?</button></div>
-  </form></main>;
+  async function again() {
+    const { error } = await db.auth.resend({ type: "signup", email, options: { emailRedirectTo: back() } });
+    setNote(error ? { ok: false, t: error.message } : { ok: true, t: "Confirmation email sent again." });
+  }
+
+  return <main className="grid min-h-dvh place-items-center p-4">
+    <div className="glass grid w-full max-w-4xl overflow-hidden md:grid-cols-2">
+      <aside aria-hidden className="mine hidden flex-col justify-between gap-10 p-10 md:flex">
+        <p className="text-3xl font-extrabold">Alap · আলাপ</p>
+        <div className="space-y-4 text-lg">
+          <p className="float w-fit rounded-3xl rounded-bl-sm bg-white/20 px-5 py-3">কেমন আছো? 👋</p>
+          <p className="float ml-auto w-fit rounded-3xl rounded-br-sm bg-white px-5 py-3 text-neutral-900 [animation-delay:1.5s]">Great, now that you’re here!</p></div>
+        <p>Private chats, groups, voice messages and polls.</p>
+      </aside>
+      <section className="p-7 md:p-10">
+        <Link href="/" className="muted text-sm underline">Back to home</Link>
+        {(mode === "signin" || mode === "signup") && <div className="soft mt-5 flex gap-1 rounded-full p-1">{(["signin", "signup"] as const).map(m =>
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => go(m)} className={`flex-1 rounded-full py-2 font-semibold transition ${mode === m ? "mine" : ""}`}>{text[m][2]}</button>)}</div>}
+        <h1 className="mt-6 text-3xl font-extrabold">{text[mode][0]}</h1>
+        <p className="muted mt-1">{text[mode][1]}</p>
+        <form onSubmit={submit} className="mt-6 space-y-4">
+          {mode === "signup" && <label className="block text-sm">Username
+            <input className="field mt-1 text-base" value={name} onChange={e => setName(e.target.value.toLowerCase().replace(/\s/g, ""))} autoComplete="username" autoCapitalize="none" pattern="[a-z0-9_]{3,20}" required />
+            <span role="status" className={`mt-1 block ${free === false ? "text-rose-300" : free ? "text-teal-300" : "muted"}`}>{!valid ? "3 to 20 letters, numbers or underscores" : free === false ? "Taken, try another" : free ? "Available ✓" : "Checking…"}</span></label>}
+          {mode !== "reset" && <label className="block text-sm">Email
+            <input className="field mt-1 text-base" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>}
+          {mode !== "forgot" && <div className="text-sm"><label htmlFor="pw">Password</label>
+            <div className="relative mt-1"><input id="pw" className="field pr-16 text-base" type={show ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} onKeyUp={e => setCaps(e.getModifierState("CapsLock"))} autoComplete={fresh ? "new-password" : "current-password"} minLength={fresh ? 8 : undefined} required />
+              <button type="button" onClick={() => setShow(!show)} className="accent absolute inset-y-0 right-4 font-semibold">{show ? "Hide" : "Show"}</button></div>
+            {caps && <p className="mt-1 text-amber-300">Caps Lock is on</p>}
+            {fresh && password && <><div className="mt-2 flex gap-1">{[1, 2, 3, 4].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= score ? ["bg-rose-400", "bg-amber-300", "bg-lime-300", "bg-teal-300"][score - 1] : "soft"}`} />)}</div>
+              <p className="muted mt-1">{password.length < 8 ? `${8 - password.length} more characters needed` : ["", "Fair", "Good", "Strong", "Very strong"][score]}</p></>}</div>}
+          {mode === "signin" && <button type="button" onClick={() => go("forgot")} className="accent block text-sm underline">Forgot password?</button>}
+          <button className="btn w-full py-3" disabled={busy}>{busy ? "Please wait…" : text[mode][2]}</button>
+          {note && <p role="alert" className={`soft rounded-2xl p-3 text-sm ${note.ok ? "text-teal-300" : "text-rose-300"}`}>{note.t}</p>}
+          {resend && <button type="button" onClick={again} className="accent text-sm underline">Resend confirmation email</button>}
+          {(mode === "forgot" || mode === "reset") && <button type="button" onClick={() => go("signin")} className="block text-sm underline">Back to sign in</button>}
+        </form>
+      </section>
+    </div>
+  </main>;
 }
