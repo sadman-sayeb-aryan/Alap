@@ -176,6 +176,26 @@ export default function Chat() {
   const pals = friends.map(f => { const sent = f.user_id === me; return { id: sent ? f.friend_id : f.user_id, name: (sent ? f.b : f.a).username, status: f.status, sent, p: sent ? f.b : f.a }; });
   const pic = (id: string) => { const o = inChat(id).filter(m => m.user_id !== me); return o.length === 1 && !o[0].conversations.is_group ? o[0].profiles.avatar : null; };
 
+  const [adding, setAdding] = useState(false), [viewing, setViewing] = useState(""), [seenAt, setSeenAt] = useState<Record<string, string>>({}), [shot, setShot] = useState("");
+  const friendIds = friends.filter(f => f.status === "accepted").map(f => f.user_id === me ? f.friend_id : f.user_id).join();
+  useEffect(() => {
+    if (tab !== "friends" || !friendIds) return;
+    const get = () => db.from("presence").select("user_id,last_seen").in("user_id", friendIds.split(",")).then(({ data }) => setSeenAt(Object.fromEntries((data ?? []).map(x => [x.user_id, x.last_seen]))));
+    get(); const t = setInterval(get, 60000); return () => clearInterval(t);
+  }, [tab, friendIds]);
+  useEffect(() => () => { if (shot) URL.revokeObjectURL(shot); }, [shot]);
+  useEffect(() => setShot(""), [editing]);
+  const isOn = (id: string) => !!seenAt[id] && Date.now() - +new Date(seenAt[id]) < 120000;
+  async function ring(p: { id: string; name: string; p: Profile }) {
+    // calls need a direct chat; this returns the existing one or makes it
+    const { error } = await db.rpc("create_chat", { names: [p.name], chat_title: "" });
+    if (error) return setErr(error.message);
+    await load(); setViewing("");
+    dispatchEvent(new CustomEvent("alap-call", { detail: { id: p.id, name: p.p.display_name || p.name } }));
+  }
+  async function unfriend(name: string) {
+    if (await ask({ title: `Remove ${name}?`, ok: "Remove" })) { await friend(name, "remove"); setViewing(""); }
+  }
   const shownName = (p: (typeof pals)[number]) => p.p.display_name || p.name;
   const match = pals.filter(p => `${shownName(p)} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => shownName(a).localeCompare(shownName(b)));
   const asks = match.filter(p => p.status === "pending"), mates = match.filter(p => p.status === "accepted"), blocked = match.filter(p => p.status === "blocked");
@@ -263,26 +283,6 @@ export default function Chat() {
     if (error) return setErr(error.message);
     if (photo.size && profile?.avatar) await db.storage.from("avatars").remove([profile.avatar]);
     setProfile({ username: myName, ...next }); setEditing(false); load();
-  }
-  const [adding, setAdding] = useState(false), [viewing, setViewing] = useState(""), [seenAt, setSeenAt] = useState<Record<string, string>>({}), [shot, setShot] = useState("");
-  const friendIds = friends.filter(f => f.status === "accepted").map(f => f.user_id === me ? f.friend_id : f.user_id).join();
-  useEffect(() => {
-    if (tab !== "friends" || !friendIds) return;
-    const get = () => db.from("presence").select("user_id,last_seen").in("user_id", friendIds.split(",")).then(({ data }) => setSeenAt(Object.fromEntries((data ?? []).map(x => [x.user_id, x.last_seen]))));
-    get(); const t = setInterval(get, 60000); return () => clearInterval(t);
-  }, [tab, friendIds]);
-  useEffect(() => () => { if (shot) URL.revokeObjectURL(shot); }, [shot]);
-  useEffect(() => setShot(""), [editing]);
-  const isOn = (id: string) => !!seenAt[id] && Date.now() - +new Date(seenAt[id]) < 120000;
-  async function ring(p: { id: string; name: string; p: Profile }) {
-    // calls need a direct chat; this returns the existing one or makes it
-    const { error } = await db.rpc("create_chat", { names: [p.name], chat_title: "" });
-    if (error) return setErr(error.message);
-    await load(); setViewing("");
-    dispatchEvent(new CustomEvent("alap-call", { detail: { id: p.id, name: p.p.display_name || p.name } }));
-  }
-  async function unfriend(name: string) {
-    if (await ask({ title: `Remove ${name}?`, ok: "Remove" })) { await friend(name, "remove"); setViewing(""); }
   }
   const subscription = async () => (await navigator.serviceWorker?.getRegistration("/Alap/"))?.pushManager?.getSubscription();
   async function dropPush() {
