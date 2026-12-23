@@ -362,7 +362,7 @@ export default function Chat() {
     const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = m.file_name!; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   async function leave() {
-    if (!await ask({ title: "Leave this chat?", ok: "Leave" })) return;
+    if (!await ask({ title: "Exit this group?", ok: "Exit" })) return;
     const { error } = await db.from("members").delete().match({ conversation_id: active, user_id: me });
     if (error) return setErr(error.message);
     history.back(); load();
@@ -474,7 +474,9 @@ export default function Chat() {
             <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="chip m-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p></>}
           <h3 className="group-title">Photos and files</h3>
           <Shared key={active} chat={active} zoom={setZoom} download={download} />
-          <button className="logout" onClick={leave}>Leave chat</button>
+          {conv?.is_group ? <button className="logout" onClick={leave}>Exit group</button> : <>
+            {peer && <button className="logout" onClick={() => friend(others0[0].profiles.username, "block")}>Block</button>}
+            <button className="logout" onClick={() => wipe(active)}>Delete chat</button></>}
         </div>}
         {conv?.pinned && msgs.some(m => m.id === conv.pinned) && <div className="flex gap-2 mark px-4 py-2 text-sm"><span className="min-w-0 flex-1 truncate"><Icon n="pin" /> {msgs.find(m => m.id === conv.pinned)?.body || "Pinned file"}</span><button className="underline" onClick={() => rpc("pin", { c: active, m: null })}>Unpin</button></div>}
         {find !== undefined && <input autoFocus className="field" placeholder="Search recent messages" aria-label="Search messages" value={find} onChange={e => setFind(e.target.value)} />}
