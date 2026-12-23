@@ -127,7 +127,7 @@ export default function Chat() {
       if (!session && error?.name === "AuthRetryableFetchError") return setErr("Can’t connect. Check your internet, then reopen Alap.");
       const add = new URLSearchParams(location.search).get("add"); if (add) localStorage.setItem("add", add);
       applyLook();
-      if (!data.user) return void (location.href = "/Alap/auth/");
+      if (!data.user) return void (location.href = "/Alap/");
       setMe(data.user.id); setName(data.user.user_metadata.username); load();
       const who = localStorage.getItem("add"); localStorage.removeItem("add");
       if (who && who !== data.user.user_metadata.username && await ask({ title: `Add ${who} as a friend?`, ok: "Add" })) db.rpc("friend", { name: who, act: "add" }).then(({ error }) => { if (error) setErr(error.message); else { setTab("friends"); load(); } });
@@ -368,7 +368,7 @@ export default function Chat() {
     await Promise.race([dropPush().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
     await db.auth.signOut({ scope: "local" }).catch(() => {});
     urls.clear();
-    router.replace("/auth");
+    router.replace("/");
   }
   async function download(m: Msg) {
     const { data, error } = await db.storage.from("media").download(m.file_path!);
