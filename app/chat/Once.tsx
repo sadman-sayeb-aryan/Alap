@@ -30,14 +30,12 @@ export function Once({ id, cover, own, opened }: { id: string; cover?: string | 
   }, [shown, ready]);
   return <>
     <button type="button" disabled={own || gone} onClick={open} className={`once once-${cover} ${gone ? "used" : ""}`}>
-      <span aria-hidden className="text-3xl">{gone ? "✓" : icon}</span>
-      <b>{gone ? "Opened" : own ? `${name} · sent` : "Tap to open"}</b>
-      <small>{gone ? "View once" : "View once · 4 seconds"}</small>
+      <span aria-hidden>{gone ? "✓" : icon}</span>{gone ? "Opened" : own ? "Sent" : "Tap to open"}
     </button>
     {err && <small role="alert" className="block">{err}</small>}
-    {shown && createPortal(<div role="dialog" aria-label="View once message" className={`once-view once-${cover}`} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
+    {shown && createPortal(<div role="dialog" aria-label="Hidden message" className={`once-view once-${cover}`} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
       <div className="once-card">
-        {shown.url && <img src={shown.url} alt="View once photo" draggable={false} onLoad={() => setReady(true)} />}
+        {shown.url && <img src={shown.url} alt="Photo" draggable={false} onLoad={() => setReady(true)} />}
         {shown.body && <p>{shown.body}</p>}
         {ready && <i className="once-bar" style={{ animationDuration: SECONDS + "s" }} />}
       </div>

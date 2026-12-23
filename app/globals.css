@@ -164,12 +164,12 @@ body[data-wall=plain] [aria-live="polite"].flex-1{background-image:none}
 body[data-wall=dots] [aria-live="polite"].flex-1{background-image:radial-gradient(rgba(255,255,255,.1) 1px,transparent 1.5px);background-size:18px 18px}
 
 /* view once */
-.once{display:flex;flex-direction:column;align-items:center;gap:.25rem;min-width:11rem;padding:1.25rem 1rem;border-radius:1rem;color:#fff;border:2px solid #ffffff55;outline:1px dashed #ffffff66;outline-offset:-7px}
+.once{display:flex;align-items:center;gap:.5rem;padding:.25rem .75rem;border-radius:.75rem;color:#fff;border:1px dashed #ffffff80}
 .once-jamdani{background:repeating-linear-gradient(45deg,#ffffff1f 0 2px,transparent 2px 12px),repeating-linear-gradient(-45deg,#ffffff1f 0 2px,transparent 2px 12px),#8c1d40}
 .once-night{background:radial-gradient(#fff9 1px,transparent 1.5px) 0 0/22px 22px,linear-gradient(160deg,#1b2455,#4b2a72)}
 .once-love{background:linear-gradient(150deg,#e0457b,#8f2458)}
 .once-gift{background:linear-gradient(90deg,transparent 45%,#ffd16688 45% 55%,transparent 55%),#146b5c}
-.once.used{background:none;color:inherit;border-color:var(--line);outline:0;opacity:.65}
+.once.used{background:none;color:inherit;border:0;padding:0;opacity:.7}
 .once-view{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:1.5rem;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .once-card{width:100%;max-width:24rem;overflow:hidden;border-radius:1.25rem;background:#000c;text-align:center}
 .once-card img{width:100%;max-height:70dvh;object-fit:contain;pointer-events:none}

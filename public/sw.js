@@ -3,7 +3,7 @@ self.addEventListener("activate", e => e.waitUntil(clients.claim()));
 self.addEventListener("push", e => {
   const d = e.data.json();
   e.waitUntil(clients.matchAll({ type: "window" }).then(w => w.some(c => c.focused) ? null
-    : self.registration.showNotification(d.title, { body: d.body, tag: d.tag || d.chat, renotify: true, icon: "/Alap/icon-192.png", data: d.chat || "",
+    : self.registration.showNotification(d.title, { body: d.chat && !d.ring ? "Sent you a message" : d.body, tag: d.tag || d.chat, renotify: true, icon: "/Alap/icon-192.png", data: d.chat || "",
       ...(d.ring ? { requireInteraction: true, vibrate: [600, 300, 600, 300, 600, 300, 600], actions: [{ action: "answer", title: "Open to answer" }] } : {}) })));
 });
 self.addEventListener("notificationclick", e => {
