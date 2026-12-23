@@ -13,10 +13,11 @@ import { useChatLook, LookPicker } from "./ChatLook";
 import { Help, PhoneCard } from "./Help";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { is_admin?: boolean; last_delivered_at?: string | null; conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
-type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; once?: boolean; cover?: string | null; opened_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
+type Msg = { conversation_id?: string; id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; once?: boolean; cover?: string | null; opened_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
 type Friend = { user_id: string; friend_id: string; status: string; a: Profile; b: Profile };
 type Box = { id: string; body: string | null; at: string | null; unread: number };
 const urls = new Map<string, { url?: string; t: number }>();
+const recent = new Map<string, Msg[]>(); // messages of chats already opened, kept while the app is running
 const clock = (d: string) => new Date(d).toLocaleTimeString([], { timeStyle: "short" });
 const Av = ({ n, on, src }: { n: string; on?: boolean; src?: string | null }) => <span aria-hidden className="avatar">{src ? <img src={db.storage.from("avatars").getPublicUrl(src).data.publicUrl} alt="" className="absolute inset-0 h-full w-full rounded-[inherit] object-cover" /> : n[0]?.toUpperCase()}{on && <i className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-neutral-900 bg-green-400" />}</span>;
 const sign = async (m: Msg) => {
@@ -66,12 +67,14 @@ export default function Chat() {
     const e = m.error || i.error || f.error; if (e) return setErr(e.message);
     setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]); db.rpc("delivered").then(() => {}); setReady(true);
   }, []);
+  const [loaded, setLoaded] = useState("");
   const loadMsgs = useCallback(async (id: string) => {
     const pref = await db.from("chat_prefs").select("cleared_at").eq("conversation_id", id).maybeSingle();
     const { data, error } = await db.from("messages").select("*,reactions(user_id,emoji),votes(user_id,option)").eq("conversation_id", id).gt("created_at", pref.data?.cleared_at ?? "1970-01-01").order("created_at", { ascending: false }).limit(limit.current);
     if (error) return setErr(error.message);
     const out = await Promise.all((data as Msg[]).reverse().map(sign));
-    if (current.current === id) setMsgs(out);
+    recent.set(id, out);
+    if (current.current === id) { setMsgs(out); setLoaded(id); }
   }, []);
 
   const boxRef = useRef<Box[]>([]); boxRef.current = box;
@@ -170,7 +173,7 @@ export default function Chat() {
   }, [me, load, loadMsgs]);
   useEffect(() => {
     current.current = active; bottom.current = true; seen.current = ""; limit.current = 100; setInfo(false); setEmoji(false); rec.current?.stop();
-    setMsgs([]); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false); setOnce(false);
+    setMsgs((recent.get(active) ?? []).filter(m => !m.expires_at || +new Date(m.expires_at) > Date.now())); setLoaded(""); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false); setOnce(false);
     if (!me || !active) return;
     loadMsgs(active);
     const ch = db.channel("room:" + active, { config: { private: true, presence: { key: me } } });
@@ -190,6 +193,7 @@ export default function Chat() {
     if (mine && !document.hidden && last.sender_id !== me && new Date(last.created_at) > new Date(mine.last_read_at))
       db.from("members").update({ last_read_at: last.created_at }).match({ conversation_id: active, user_id: me }).then(() => setBox(x => x.map(b => b.id === active ? { ...b, unread: 0 } : b)));
   }, [msgs, members, me, active, load]);
+  useEffect(() => { const c = current.current; if (c && msgs.length && msgs.every(m => m.conversation_id === c)) recent.set(c, msgs); }, [msgs]);
   const typing = online.filter(o => o.typing && o.id !== me).map(o => o.name).join(", ");
   useEffect(() => { if (typing && bottom.current) list.current?.scrollTo({ top: list.current.scrollHeight }); }, [typing]);
   useEffect(() => {
@@ -249,7 +253,7 @@ export default function Chat() {
     if (error) setErr(error.message); else load();
   }
   async function wipe(id: string) {
-    if (await ask({ title: "Delete this chat for you?", ok: "Delete" })) { await setPref(id, { cleared_at: new Date().toISOString(), archived: false }); if (active === id) history.back(); }
+    if (await ask({ title: "Delete this chat for you?", ok: "Delete" })) { recent.delete(id); await setPref(id, { cleared_at: new Date().toISOString(), archived: false }); if (active === id) history.back(); }
   }
   const shown = (c: Box) => { const p = prefs[c.id]; return (!p?.cleared_at || (!!c.at && new Date(c.at) > new Date(p.cleared_at))) && !!p?.archived === archive; };
   function open(id: string) {
@@ -374,7 +378,7 @@ export default function Chat() {
     // never let a slow network hold up logging out
     await Promise.race([dropPush().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
     await db.auth.signOut({ scope: "local" }).catch(() => {});
-    urls.clear();
+    urls.clear(); recent.clear();
     router.replace("/auth");
   }
   async function download(m: Msg) {
@@ -545,7 +549,8 @@ export default function Chat() {
         {err && <button role="alert" className="p-2 text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
         <div ref={list} onLoadCapture={stick} aria-live="polite" style={lookStyle} className="flex-1 overflow-y-auto p-3 md:px-8" onScroll={e => { const x = e.currentTarget; bottom.current = x.scrollHeight - x.scrollTop - x.clientHeight < 80; if (bottom.current) setFresh(false); }}>
           {msgs.length >= limit.current && <button className="mx-auto block underline" onClick={() => { limit.current += 100; loadMsgs(active); }}>Load earlier messages</button>}
-          {!msgs.length && <p className="text-center muted">No messages yet. Say hello.</p>}
+          {!msgs.length && (loaded === active ? <p className="text-center muted">No messages yet. Say hello.</p>
+            : !err && <div role="status" aria-label="Loading messages" className="skeleton">{[55, 40, 65, 35, 50, 45].map((w, i) => <i key={i} className={i % 3 === 2 ? "right" : ""} style={{ width: w + "%" }} />)}</div>)}
           {msgs.map((m, i) => { const own = m.sender_id === me, prev = msgs[i - 1], quoted = msgs.find(x => x.id === m.reply_to);
             const day = new Date(m.created_at).toDateString(), newDay = !prev || new Date(prev.created_at).toDateString() !== day, first = newDay || prev.sender_id !== m.sender_id;
             const others = inChat(active).filter(x => x.user_id !== me), read = others.length > 0 && others.every(x => new Date(x.last_read_at) >= new Date(m.created_at)), got = others.length > 0 && others.every(x => !!x.last_delivered_at && new Date(x.last_delivered_at) >= new Date(m.created_at));

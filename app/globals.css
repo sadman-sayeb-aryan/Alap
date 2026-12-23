@@ -268,3 +268,17 @@ body[data-wall=dots] [aria-live="polite"].flex-1{background-image:radial-gradien
 .wall-tile{display:flex;flex-direction:column;align-items:center;gap:.25rem;font-size:.7rem;min-width:0}
 .wall-tile i{display:grid;place-items:center;width:100%;height:4rem;border-radius:.75rem;background:#0c1127;border:2px solid var(--line);font-style:normal;font-size:1.25rem}
 .wall-tile[aria-pressed=true] i,.wall-tile[aria-current=true] i{border-color:#fff}
+
+/* placeholder while a chat loads */
+.skeleton{display:flex;flex-direction:column;gap:.75rem;padding-top:.5rem}
+.skeleton i{height:2.6rem;border-radius:18px;background:var(--soft);animation:skeleton 1.2s ease-in-out infinite alternate}
+.skeleton i.right{align-self:flex-end}
+@keyframes skeleton{to{opacity:.4}}
+
+/* view once: full screen */
+.once-tap button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.once-view{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:1rem;background:#000;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.once-view .once-bar{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px)}
+.once-view canvas{max-width:100%;max-height:80%;min-height:0;object-fit:contain;pointer-events:none}
+.once-view p{white-space:pre-wrap;overflow-wrap:anywhere;text-align:center}
+@media print{.once-view{display:none}}
