@@ -136,7 +136,7 @@ export default function Call({ me, myName }: { me: string; myName: string }) {
       {phase !== "ringing" && phase !== "over" && <button type="button" className="chip absolute left-4 top-[calc(env(safe-area-inset-top)+1rem)]" onClick={() => setMini(true)}>⌄ Minimize</button>}
       <div><h2 className="truncate text-3xl font-bold">{call.name}</h2>
         <p role="status" className="muted mt-2">{phase === "calling" ? "Calling…" : phase === "ringing" ? "Incoming voice call" : phase === "connecting" ? "Connecting…" : phase === "live" ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : call.note}</p></div>
-      <span className={`avatar !h-44 !w-44 text-6xl ${phase === "ringing" || phase === "calling" ? "rings" : ""}`}>{photo ? <img src={photo} alt="" className="h-full w-full rounded-full object-cover" /> : call.name[0]?.toUpperCase()}</span>
+      <span className={`avatar !h-44 !w-44 text-6xl ${phase === "ringing" || phase === "calling" ? "rings" : ""}`}>{photo ? <img src={photo} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" /> : call.name[0]?.toUpperCase()}</span>
       <div className="flex h-20 gap-10">{phase !== "over" && <>
         {phase === "ringing" && <button className="round bg-emerald-500" onClick={accept}>Accept</button>}
         {phase === "live" && <button className="round bg-white/15" aria-pressed={muted} onClick={() => { mic.current?.getAudioTracks().forEach(t => (t.enabled = muted)); setMuted(!muted); }}>{muted ? "Unmute" : "Mute"}</button>}

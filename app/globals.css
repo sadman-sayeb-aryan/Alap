@@ -144,7 +144,7 @@ body,body[data-theme]{background:radial-gradient(at 0 0,color-mix(in srgb,var(--
 .app h1,.app h2,main .float.accent{font-family:"Noto Serif Bengali",Georgia,serif;color:var(--glow)}
 .app .glass{border-color:color-mix(in srgb,var(--glow) 28%,transparent);box-shadow:0 24px 60px -30px #000,inset 0 1px 0 color-mix(in srgb,var(--glow) 25%,transparent)}
 .app section>header{border-bottom-color:color-mix(in srgb,var(--glow) 35%,transparent)}
-[aria-live="polite"].flex-1{background-color:#0c1127;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23e2b857' stroke-opacity='.09'%3E%3Cpath d='M28 8l8 8-8 8-8-8zM28 32l8 8-8 8-8-8zM16 20l8 8-8 8-8-8zM40 20l8 8-8 8-8-8zM28 25v6M25 28h6M0 0l5 5M56 0l-5 5M0 56l5-5M56 56l-5-5'/%3E%3C/svg%3E")}
+[aria-live="polite"].flex-1{background-color:#0c1127;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='white' stroke-opacity='.07'%3E%3Cpath d='M28 8l8 8-8 8-8-8zM28 32l8 8-8 8-8-8zM16 20l8 8-8 8-8-8zM40 20l8 8-8 8-8-8zM28 25v6M25 28h6M0 0l5 5M56 0l-5 5M0 56l5-5M56 56l-5-5'/%3E%3C/svg%3E")}
 .bubble.soft{background:#1b2244;border:1px solid rgba(255,255,255,.07)}
 .bubble.own{border:1px solid color-mix(in srgb,var(--glow) 45%,transparent);background:linear-gradient(135deg,var(--out),color-mix(in srgb,var(--out) 65%,#101736))}
 .bubble footer{font-size:10.5px;letter-spacing:.02em}
@@ -154,3 +154,11 @@ body,body[data-theme]{background:radial-gradient(at 0 0,color-mix(in srgb,var(--
 .app{margin-top:var(--app-top,0px)}
 .app section textarea{max-height:8rem}
 .app section>form .field:focus-visible{outline:none}
+
+.details{position:absolute;inset:0;z-index:30;overflow-y:auto;display:flex;flex-direction:column;gap:.75rem;padding:1rem;background:#0c1127;animation:slide .25s ease-out backwards}
+.details>*{flex-shrink:0}
+.swatch{width:2.5rem;height:2.5rem;border-radius:999px;border:2px solid rgba(255,255,255,.25)}
+.swatch[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
+.picker{width:3rem;height:2rem;background:none;border:0}
+body[data-wall=plain] [aria-live="polite"].flex-1{background-image:none}
+body[data-wall=dots] [aria-live="polite"].flex-1{background-image:radial-gradient(rgba(255,255,255,.1) 1px,transparent 1.5px);background-size:18px 18px}
