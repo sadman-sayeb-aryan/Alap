@@ -26,7 +26,7 @@ export function Once({ id, cover, own, opened }: { id: string; cover?: string | 
     const t = ready ? window.setTimeout(close, SECONDS * 1000) : 0;
     return () => { clearTimeout(t); document.removeEventListener("visibilitychange", hide); };
   }, [shown, ready]);
-  if (shown) return <div className={`once-open once-${cover}`} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
+  if (shown) return <div className={`once-open once-${cover}`} onClick={e => e.stopPropagation()} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); }} onTouchStart={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} onTouchEnd={e => e.stopPropagation()}>
     {shown.url && <img src={shown.url} alt="Photo" draggable={false} onLoad={() => setReady(true)} />}
     {shown.body && <p>{shown.body}</p>}
     {ready && <i className="once-bar" style={{ animationDuration: SECONDS + "s" }} />}

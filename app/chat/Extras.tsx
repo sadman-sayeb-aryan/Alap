@@ -77,8 +77,9 @@ export function gestures(open: () => void, heart: (x: number, y: number) => void
     onTouchEnd: (e: React.TouchEvent<HTMLElement>) => { const far = parseFloat(e.currentTarget.style.translate || "0") > 55; reset(e.currentTarget); if (far) { skip = true; open(); } },
     onTouchCancel: (e: React.TouchEvent<HTMLElement>) => reset(e.currentTarget),
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); stop(); open(); },
+    // the click that ends a long press must not press whatever is inside the bubble
+    onClickCapture: (e: React.MouseEvent) => { if (skip) { skip = false; e.preventDefault(); e.stopPropagation(); } },
     onClick: (e: React.MouseEvent<HTMLElement>) => {
-      if (skip) return void (skip = false);
       clearTimeout(single);
       if (tapped === e.currentTarget && Date.now() - tap < 300) { tap = 0; heart(e.clientX, e.clientY); return; }
       tap = Date.now(); tapped = e.currentTarget;

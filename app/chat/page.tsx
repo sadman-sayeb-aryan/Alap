@@ -8,11 +8,12 @@ import { useRouter } from "next/navigation";
 import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared, burstHeart, floatEmoji } from "./Extras";
 import { Focus, type Action } from "./Focus";
+import { Once, covers } from "./Once";
 import { useChatLook, LookPicker } from "./ChatLook";
 import { Help, PhoneCard } from "./Help";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { is_admin?: boolean; last_delivered_at?: string | null; conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
-type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
+type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; once?: boolean; cover?: string | null; opened_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
 type Friend = { user_id: string; friend_id: string; status: string; a: Profile; b: Profile };
 type Box = { id: string; body: string | null; at: string | null; unread: number };
 const urls = new Map<string, { url?: string; t: number }>();
@@ -51,6 +52,7 @@ export default function Chat() {
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false), [fresh, setFresh] = useState(false);
   const [online, setOnline] = useState<{ id: string; name: string; typing: boolean }[]>([]);
   const room = useRef<RealtimeChannel | null>(null), list = useRef<HTMLDivElement>(null), bottom = useRef(true), current = useRef(""), timer = useRef<number>(undefined), seen = useRef(""), limit = useRef(100), rec = useRef<MediaRecorder | null>(null);
+  const [once, setOnce] = useState(false), [cover, setCover] = useState("jamdani");
   const [group, setGroup] = useState(false), [info, setInfo] = useState(false), [recording, setRecording] = useState(false);
 
   const [prefs, setPrefs] = useState<Record<string, { muted: boolean; archived: boolean; cleared_at: string | null; nickname?: string | null; pinned?: boolean }>>({}), [archive, setArchive] = useState(false);
@@ -168,7 +170,7 @@ export default function Chat() {
   }, [me, load, loadMsgs]);
   useEffect(() => {
     current.current = active; bottom.current = true; seen.current = ""; limit.current = 100; setInfo(false); setEmoji(false); rec.current?.stop();
-    setMsgs([]); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false);
+    setMsgs([]); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false); setOnce(false);
     if (!me || !active) return;
     loadMsgs(active);
     const ch = db.channel("room:" + active, { config: { private: true, presence: { key: me } } });
@@ -270,7 +272,21 @@ export default function Chat() {
   }
   async function send() {
     if (busy || (!file && !text.trim())) return;
+    const secret = once && !!peer && !edit;
+    if (secret && file && !file.type.startsWith("image/")) return setErr("View once works with text and photos only");
     setBusy(true); setErr("");
+    if (secret) {
+      let path: string | null = null;
+      if (file) {
+        path = `${active}/${crypto.randomUUID()}`;
+        const up = await db.storage.from("once").upload(path, file);
+        if (up.error) { setBusy(false); return setErr(up.error.message); }
+      }
+      const { error } = await db.rpc("send_once", { c: active, t: text.trim(), p: path, look: cover });
+      setBusy(false);
+      if (error) return setErr(error.message);
+      type(""); setFile(undefined); setOnce(false); return;
+    }
     let extra = {};
     if (file && !edit) {
       const path = `${active}/${crypto.randomUUID()}`;
@@ -379,7 +395,7 @@ export default function Chat() {
   const { look, style: lookStyle, save: saveLook } = useChatLook(me, active);
   const input = useRef<HTMLTextAreaElement>(null);
   function startReply(m: Msg) {
-    setReply(m); setEdit(undefined); setSel("");
+    setReply(m); setEdit(undefined); setSel(""); setOnce(false);
     input.current?.focus({ preventScroll: true }); // inside the tap, so phones open the keyboard
   }
   const jump = (id: string) => document.getElementById("m" + id)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -540,7 +556,7 @@ export default function Chat() {
               {quoted && <button type="button" onClick={() => jump(quoted.id)} className={`quote ${own ? "right" : ""}`}>
                 <small>↩ {own ? "You" : nameOf(m.sender_id)} replied to {quoted.sender_id === m.sender_id ? (own ? "yourself" : "themselves") : quoted.sender_id === me ? "you" : nameOf(quoted.sender_id)}</small>
                 {quoted.url && quoted.file_type?.startsWith("image/") ? <img src={quoted.url} alt={quoted.file_name ?? "Photo"} /> : <span><span className="line-clamp-3">{quoted.body || quoted.file_name}</span></span>}</button>}
-              <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, (x, y) => { burstHeart(x, y); if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); }, setZoom)} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble ${m.file_type?.startsWith("image/") ? "photo" : ""} w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
+              <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, (x, y) => { burstHeart(x, y); if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); }, setZoom)} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble ${m.once ? "once-msg" : ""} ${m.file_type?.startsWith("image/") ? "photo" : ""} w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
                 {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} data-zoom={m.url} draggable={false} className="max-h-80 cursor-zoom-in rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
                 {m.file_path && !/^(image|video|audio)\//.test(m.file_type ?? "") && (() => { const ext = m.file_name?.split(".").pop()?.slice(0, 4).toUpperCase() ?? "FILE", pdf = ext === "PDF";
@@ -549,7 +565,7 @@ export default function Chat() {
                       <span className={`doc-icon ${pdf ? "bg-rose-600" : "bg-slate-600"}`}>{ext}</span>
                       <span className="min-w-0 text-left"><b className="doc-name">{m.file_name}</b><small className="opacity-70">{pdf ? "PDF document" : "File"} · Tap to open</small></span></a>
                     <button type="button" className="doc-save" aria-label={"Download " + m.file_name} onClick={() => download(m)}>⬇</button></div>; })()}
-                {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
+                {m.once ? <Once id={m.id} cover={m.cover} own={own} opened={!!m.opened_at} /> : m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
                 <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : got ? " ✓✓ Delivered" : " ✓ Sent")}</footer>
               </article>
@@ -564,6 +580,9 @@ export default function Chat() {
           <button type="button" className="icon" aria-label="Cancel" onClick={() => { setReply(undefined); setEdit(undefined); setText(""); }}>✕</button></div>}
         {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
         {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
+        {peer && !edit && (once || !!text.trim() || file?.type.startsWith("image/")) && <div className="flex items-center gap-2 overflow-x-auto px-3 py-1 text-sm">
+          <button type="button" aria-pressed={once} className={`chip shrink-0 ${once ? "mine" : ""}`} onClick={() => { setOnce(!once); setReply(undefined); }}>👁 View once</button>
+          {once && Object.entries(covers).map(([k, [icon, name]]) => <button key={k} type="button" aria-pressed={cover === k} className={`chip shrink-0 ${cover === k ? "mine" : ""}`} onClick={() => setCover(k)}>{icon} {name}</button>)}</div>}
         {iBlocked && <p className="flex items-center justify-center gap-3 px-4 py-2 text-sm">You blocked this person. <button type="button" className="chip" onClick={() => friend(others0[0].profiles.username, "remove")}>Unblock</button></p>}
         <form onSubmit={e => { e.preventDefault(); setEmoji(false); send(); }} className="line flex items-end gap-1 border-t p-3">
           <button type="button" className="icon !hidden md:!grid" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Icon n="smile" /></button>
@@ -605,9 +624,9 @@ export default function Chat() {
       </div></div>}
     {(() => { const m = msgs.find(x => x.id === sel); if (!m) return null; const own = m.sender_id === me;
       const actions: Action[] = [{ label: "Reply", icon: <Icon n="reply" />, run: () => startReply(m) },
-        { label: "Forward", icon: "↪", run: () => setFwd(m) },
+        ...(m.once ? [] : [{ label: "Forward", icon: "↪", run: () => setFwd(m) }]),
         { label: "Pin", icon: <Icon n="pin" />, run: () => rpc("pin", { c: active, m: m.id }) },
-        ...(own && m.body ? [{ label: "Edit", icon: <Icon n="edit" />, run: () => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); input.current?.focus({ preventScroll: true }); } }] : []),
+        ...(own && m.body && !m.once ? [{ label: "Edit", icon: <Icon n="edit" />, run: () => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); input.current?.focus({ preventScroll: true }); } }] : []),
         ...(own ? [{ label: sure === m.id ? "Tap again to delete" : "Delete", icon: <Icon n="trash" />, danger: true, keep: true, run: () => remove(m.id) }] : [])];
       return <Focus key={m.id} id={m.id} own={own} tint={look.out} mine={m.reactions.find(r => r.user_id === me)?.emoji} close={() => setSel("")} react={x => react(m, x)} actions={actions} />; })()}
     <Dialog />

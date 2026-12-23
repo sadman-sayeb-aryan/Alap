@@ -5,7 +5,7 @@ export type Action = { label: string; icon: React.ReactNode; run: () => void; da
 
 // Messenger-style menu: the chosen message stays sharp, with reactions above it and actions below
 export function Focus({ id, own, mine, tint, close, react, actions }: { id: string; own: boolean; mine?: string; tint?: string; close: () => void; react: (emoji: string) => void; actions: Action[] }) {
-  const copy = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), since = useRef(Date.now());
+  const copy = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), pressed = useRef(false);
   useEffect(() => {
     const el = document.querySelector(`#m${CSS.escape(id)} article`)?.cloneNode(true) as HTMLElement | undefined;
     if (!el) return;
@@ -21,8 +21,8 @@ export function Focus({ id, own, mine, tint, close, react, actions }: { id: stri
     return () => { removeEventListener("keydown", key); if (document.activeElement === document.body) before?.focus({ preventScroll: true }); };
   }, []);
   return <div ref={box} tabIndex={-1} role="dialog" aria-label="Message options" className={`focus ${own ? "right" : ""}`} style={(tint ? { "--out": tint } : {}) as React.CSSProperties}
-    // the finger lifting after a long press must not close the menu straight away
-    onClick={() => { if (Date.now() - since.current > 350) close(); }} onContextMenu={e => e.preventDefault()}>
+    // close only on a new press, so the finger lifting after a long press leaves the menu open
+    onPointerDown={() => { pressed.current = true; }} onClick={() => { if (pressed.current) close(); }} onContextMenu={e => e.preventDefault()}>
     <div className="focus-reacts panel line" onClick={e => e.stopPropagation()}>{["❤️", "😂", "👍", "😮", "😢", "😡"].map((x, i) =>
       <button key={x} type="button" aria-label={"React " + x} aria-pressed={mine === x} style={{ animationDelay: `${i * 35}ms` }} onClick={() => { close(); react(x); }}>{x}</button>)}</div>
     <div ref={copy} inert className="focus-copy" />
