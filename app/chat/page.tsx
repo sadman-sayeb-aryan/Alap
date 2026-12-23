@@ -41,7 +41,7 @@ export default function Chat() {
   const [menu, setMenu] = useState(false), [unreadOnly, setUnreadOnly] = useState(false), [emoji, setEmoji] = useState(false), [zoom, setZoom] = useState("");
   const [me, setMe] = useState(""), [myName, setName] = useState("");
   const [members, setMembers] = useState<Member[]>([]), [box, setBox] = useState<Box[]>([]), [friends, setFriends] = useState<Friend[]>([]);
-  const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [tab, setTab] = useState<"chats" | "calls" | "friends">("chats");
+  const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [tab, setTab] = useState<"chats" | "calls" | "friends" | "profile">("chats");
   const [q, setQ] = useState(""), [find, setFind] = useState<string>(), [picking, setPicking] = useState(false), [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState(""), [file, setFile] = useState<File>(), [preview, setPreview] = useState("");
   const [reply, setReply] = useState<Msg>(), [edit, setEdit] = useState<Msg>(), [sel, setSel] = useState(""), [sure, setSure] = useState("");
@@ -173,8 +173,17 @@ export default function Chat() {
   const inChat = (id: string) => members.filter(m => m.conversation_id === id);
   const label = (id: string) => inChat(id)[0]?.conversations.title || inChat(id).filter(m => m.user_id !== me).map(m => m.profiles.display_name || m.profiles.username).join(", ") || "Empty chat";
   const chats = [...box].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).filter(c => label(c.id).toLowerCase().includes(q.toLowerCase()));
-  const pals = friends.map(f => { const sent = f.user_id === me; return { name: (sent ? f.b : f.a).username, status: f.status, sent, p: sent ? f.b : f.a }; });
+  const pals = friends.map(f => { const sent = f.user_id === me; return { id: sent ? f.friend_id : f.user_id, name: (sent ? f.b : f.a).username, status: f.status, sent, p: sent ? f.b : f.a }; });
   const pic = (id: string) => { const o = inChat(id).filter(m => m.user_id !== me); return o.length === 1 && !o[0].conversations.is_group ? o[0].profiles.avatar : null; };
+
+  const shownName = (p: (typeof pals)[number]) => p.p.display_name || p.name;
+  const match = pals.filter(p => `${shownName(p)} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => shownName(a).localeCompare(shownName(b)));
+  const asks = match.filter(p => p.status === "pending"), mates = match.filter(p => p.status === "accepted"), blocked = match.filter(p => p.status === "blocked");
+  const person = pals.find(p => p.id === viewing && p.status === "accepted");
+  const direct = members.find(m => m.user_id === viewing && !m.conversations.is_group)?.conversation_id;
+  const row = (p: (typeof pals)[number], sub: string, right: React.ReactNode, click?: () => void) => <div key={p.name} className="rise card">
+    <button type="button" disabled={!click} onClick={click} className="flex min-w-0 flex-1 items-center gap-3 text-left"><Av n={p.name} src={p.p.avatar} on={p.status === "accepted" && isOn(p.id)} />
+      <span className="min-w-0"><b className="block truncate">{shownName(p)}</b><small className="muted block truncate">{sub}</small></span></button>{right}</div>;
 
   async function setPref(id: string, change: object) {
     const { error } = await db.from("chat_prefs").upsert({ user_id: me, conversation_id: id, ...change });
@@ -255,6 +264,26 @@ export default function Chat() {
     if (photo.size && profile?.avatar) await db.storage.from("avatars").remove([profile.avatar]);
     setProfile({ username: myName, ...next }); setEditing(false); load();
   }
+  const [adding, setAdding] = useState(false), [viewing, setViewing] = useState(""), [seenAt, setSeenAt] = useState<Record<string, string>>({}), [shot, setShot] = useState("");
+  const friendIds = friends.filter(f => f.status === "accepted").map(f => f.user_id === me ? f.friend_id : f.user_id).join();
+  useEffect(() => {
+    if (tab !== "friends" || !friendIds) return;
+    const get = () => db.from("presence").select("user_id,last_seen").in("user_id", friendIds.split(",")).then(({ data }) => setSeenAt(Object.fromEntries((data ?? []).map(x => [x.user_id, x.last_seen]))));
+    get(); const t = setInterval(get, 60000); return () => clearInterval(t);
+  }, [tab, friendIds]);
+  useEffect(() => () => { if (shot) URL.revokeObjectURL(shot); }, [shot]);
+  useEffect(() => setShot(""), [editing]);
+  const isOn = (id: string) => !!seenAt[id] && Date.now() - +new Date(seenAt[id]) < 120000;
+  async function ring(p: { id: string; name: string; p: Profile }) {
+    // calls need a direct chat; this returns the existing one or makes it
+    const { error } = await db.rpc("create_chat", { names: [p.name], chat_title: "" });
+    if (error) return setErr(error.message);
+    await load(); setViewing("");
+    dispatchEvent(new CustomEvent("alap-call", { detail: { id: p.id, name: p.p.display_name || p.name } }));
+  }
+  async function unfriend(name: string) {
+    if (await ask({ title: `Remove ${name}?`, ok: "Remove" })) { await friend(name, "remove"); setViewing(""); }
+  }
   const subscription = async () => (await navigator.serviceWorker?.getRegistration("/Alap/"))?.pushManager?.getSubscription();
   async function dropPush() {
     const sub = await subscription();
@@ -280,10 +309,10 @@ export default function Chat() {
     setPushBusy(false);
   }
   useEffect(() => {
-    if (!editing) return;
+    if (tab !== "profile") return;
     setPushNote("");
     subscription().then(s => setPush(!!s && Notification.permission === "granted")).catch(() => setPush(false));
-  }, [editing]);
+  }, [tab]);
   async function logout() {
     if (leaving) return;
     setLeaving(true);
@@ -330,26 +359,49 @@ export default function Chat() {
 
   return <main className="app flex gap-2 md:gap-3">
     <aside className={`glass relative w-full shrink-0 flex-col gap-3 p-4 md:flex md:w-[22rem] ${active ? "hidden" : "flex"}`}>
-      <header className="flex items-center gap-3"><div className="min-w-0 flex-1"><h1 className="text-2xl font-bold capitalize">{tab}</h1><p className="accent truncate text-sm font-semibold">@{myName}</p></div><button aria-label="Edit profile" onClick={() => setEditing(true)} className="md:hidden"><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} /></button></header>
-      {tab !== "calls" && <div className="flex gap-2">
+      <header className="flex items-center gap-3"><div className="min-w-0 flex-1"><h1 className="text-2xl font-bold capitalize">{tab}</h1><p className="accent truncate text-sm font-semibold">@{myName}</p></div><button aria-label="Edit profile" onClick={() => { setTab("profile"); setPicking(false); setQ(""); }} className="md:hidden"><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} /></button></header>
+      {(tab === "chats" || tab === "friends") && <div className="flex gap-2">
         <label className="field flex min-w-0 items-center gap-2"><Icon n="search" /><input className="w-full bg-transparent outline-none" placeholder={picking ? "Search friends" : "Search"} aria-label="Search" value={q} onChange={e => setQ(e.target.value)} /></label>
-        <button className="btn !px-3" aria-label="New conversation" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon n="plus" /></button></div>}
+        <button className="btn !px-3" aria-label={tab === "friends" ? "Add friend" : "New conversation"} aria-expanded={tab === "friends" ? adding : menu} onClick={() => tab === "friends" ? setAdding(!adding) : setMenu(!menu)}><Icon n="plus" /></button></div>}
       {menu && <div className="pop panel line absolute right-4 top-32 z-20 w-48 overflow-hidden rounded-2xl border shadow-2xl">{[false, true].map(g => <button key={String(g)} className="row w-full px-4 py-3 text-left" onClick={() => { setMenu(false); setTab("chats"); setGroup(g); setPicking(true); setPicked([]); setQ(""); }}>{g ? "New group" : "New chat"}</button>)}</div>}
       {err && !active && <button role="alert" className="pop soft rounded-xl p-2 text-sm text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
       {tab === "calls" ? <div className="scroll flex-1 space-y-1 overflow-y-auto">{(() => { let log: { peer: string; name: string; at: string; out: boolean; ok: boolean }[] = []; try { log = JSON.parse(localStorage.getItem("calls:" + me) ?? "[]"); } catch {}
           return !log.length ? <p className="muted py-10 text-center">No calls yet. Open a chat and tap the phone button.</p> : log.map(c => <div key={c.at} className="rise row flex items-center gap-3 rounded-2xl p-3"><Av n={c.name} /><span className="min-w-0 flex-1"><b className="block truncate">{c.name}</b><small className={c.ok ? "muted" : "text-rose-300"}>{c.out ? "Outgoing" : c.ok ? "Incoming" : "Missed"}, {day(c.at)} {clock(c.at)}</small></span>
             <button className="icon" aria-label={"Call " + c.name} onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: c.peer, name: c.name } }))}><Icon n="phone" /></button></div>); })()}</div>
       : tab === "friends" ? <>
-        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; friend(String(new FormData(f).get("n")).trim(), "add"); f.reset(); }}><input name="n" className="field min-w-0" placeholder="Add by username" aria-label="Friend’s username" required /><button className="btn">Add</button></form>
-        <button className="accent text-sm font-semibold" onClick={invite}>Share my invite link</button>
-        <div className="scroll flex-1 space-y-2 overflow-y-auto">{!pals.length && <p className="muted py-8 text-center">Add a friend by username to start chatting.</p>}
-          {pals.map(p => <div key={p.name} className="rise soft flex items-center gap-3 rounded-2xl p-3"><Av n={p.name} src={p.p.avatar} /><div className="min-w-0 flex-1"><b className="block truncate">{p.p.display_name || p.name}</b><span className="muted block truncate text-xs">@{p.name}</span>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              {p.status === "accepted" && <button className="chip mine" onClick={() => start([p.name])}>Message</button>}
-              {p.status === "pending" && (p.sent ? <span className="muted py-1">Request sent</span> : <button className="chip mine" onClick={() => friend(p.name, "add")}>Accept</button>)}
-              <button className="chip" onClick={() => friend(p.name, "remove")}>{p.status === "blocked" ? "Unblock" : "Remove"}</button>
-              {p.status !== "blocked" && <button className="chip" onClick={() => friend(p.name, "block")}>Block</button>}</div></div></div>)}</div>
-      </> : picking ? <form className="pop flex min-h-0 flex-1 flex-col gap-2" onSubmit={e => { e.preventDefault(); start(picked, String(new FormData(e.currentTarget).get("title"))); }}>
+        {adding && <div className="pop soft space-y-2 rounded-2xl p-3">
+          <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; friend(String(new FormData(f).get("n")).trim(), "add"); f.reset(); }}><input name="n" autoFocus className="field min-w-0" placeholder="Username" aria-label="Friend’s username" autoCapitalize="none" required /><button className="btn">Add</button></form>
+          <button className="accent w-full text-sm font-semibold" onClick={invite}>Share my invite link</button></div>}
+        <div className="scroll flex-1 space-y-2 overflow-y-auto">
+          {!pals.length && <p className="muted py-8 text-center">No friends yet. Press + to add one.</p>}
+          {!!pals.length && !match.length && <p className="muted py-8 text-center">No one matches that search.</p>}
+          {!!asks.length && <h3 className="group-title">Requests</h3>}
+          {[...asks].sort((a, b) => +a.sent - +b.sent).map(p => row(p, p.sent ? "Request sent" : "Wants to be friends", p.sent
+            ? <button className="chip text-xs" onClick={() => friend(p.name, "remove")}>Cancel</button>
+            : <span className="flex gap-1 text-xs"><button className="chip mine" onClick={() => friend(p.name, "add")}>Accept</button><button className="chip" onClick={() => friend(p.name, "remove")}>Decline</button></span>))}
+          {!!mates.length && <h3 className="group-title">Friends · {mates.length}</h3>}
+          {mates.map(p => row(p, isOn(p.id) ? "Online" : p.p.status || "@" + p.name, <span className="flex gap-1">
+            <button className="icon" aria-label={"Message " + p.name} onClick={() => start([p.name])}><Icon n="chats" /></button>
+            <button className="icon" aria-label={"Call " + p.name} onClick={() => ring(p)}><Icon n="phone" /></button></span>, () => setViewing(p.id)))}
+          {!!blocked.length && <h3 className="group-title">Blocked</h3>}
+          {blocked.map(p => row(p, "@" + p.name, <button className="chip text-xs" onClick={() => friend(p.name, "remove")}>Unblock</button>))}
+        </div>
+      </> : tab === "profile" ? <div className="scroll flex-1 space-y-3 overflow-y-auto">
+        <div className="pop hero"><span className="big"><Av n={profile?.display_name || myName || "?"} src={profile?.avatar} /></span>
+          <b className="text-xl">{profile?.display_name || myName}</b><small className="accent font-semibold">@{myName}</small>
+          {profile?.status && <p className="muted text-sm">{profile.status}</p>}
+          <span className="mt-2 flex gap-2 text-sm"><button className="btn" disabled={!profile} onClick={() => setEditing(true)}>Edit profile</button><button className="chip" onClick={invite}>Share link</button></span></div>
+        <h3 className="group-title">Appearance</h3>
+        <div className="card justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Teal", "Amber", "Blue"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-teal-500", "bg-amber-500", "bg-sky-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
+        <h3 className="group-title">Notifications</h3>
+        <button type="button" role="switch" aria-checked={push} disabled={pushBusy} onClick={toggleNotify} className="card w-full justify-between text-sm disabled:opacity-60"><span>This device <small className="muted">{pushBusy ? "Saving…" : push ? "On" : "Off"}</small></span><span aria-hidden className="switch" /></button>
+        {pushNote && <p role="alert" className="text-sm text-rose-300">{pushNote}</p>}
+        <h3 className="group-title">Privacy</h3>
+        <button className="card w-full justify-between text-sm" onClick={() => { setTab("friends"); setQ(""); }}>Blocked people <span className="muted">{pals.filter(p => p.status === "blocked").length} ›</span></button>
+        <h3 className="group-title">Account</h3>
+        <button className="card w-full justify-between text-sm" onClick={() => { location.href = "/Alap/auth/?mode=reset"; }}>Change password <span className="muted">›</span></button>
+        <button type="button" className="logout" disabled={leaving} onClick={logout}>{leaving ? <><i className="spin" /> Logging out…</> : <><Icon n="exit" /> Log out</>}</button>
+      </div> : picking ? <form className="pop flex min-h-0 flex-1 flex-col gap-2" onSubmit={e => { e.preventDefault(); start(picked, String(new FormData(e.currentTarget).get("title"))); }}>
           <div className="flex justify-between"><b>{group ? "New group" : "New chat"}</b><button type="button" className="accent text-sm" onClick={() => setPicking(false)}>Cancel</button></div>
           <div className="scroll flex-1 overflow-y-auto">{pals.filter(p => p.status === "accepted" && p.name.includes(q.toLowerCase())).map(p => <label key={p.name} className="row flex cursor-pointer items-center gap-3 rounded-2xl p-2"><Av n={p.name} src={p.p.avatar} /><span className="flex-1 truncate">{p.p.display_name || p.name}</span><input type={group ? "checkbox" : "radio"} checked={picked.includes(p.name)} onChange={e => setPicked(e.target.checked ? [...(group ? picked : []), p.name] : picked.filter(x => x !== p.name))} /></label>)}
             {!pals.some(p => p.status === "accepted") && <p className="muted">Add friends first, in the Friends tab.</p>}</div>
@@ -363,7 +415,7 @@ export default function Chat() {
               <span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${c.unread ? "font-semibold" : "muted"}`}>{c.body ?? "Say hello"}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</span></span></button></Swipe>)}</div>
       </>}
       <nav aria-label="Main" className="line -mx-4 -mb-4 grid grid-cols-4 border-t px-2 py-2 text-xs">{([["chats", "Chats", box.filter(c => c.unread && !prefs[c.id]?.muted && !prefs[c.id]?.archived).length], ["phone", "Calls", 0], ["friends", "Friends", pals.filter(p => p.status === "pending" && !p.sent).length], ["user", "Profile", 0]] as const).map(([icon, name, n]) => { const on = name.toLowerCase() === tab;
-        return <button key={name} aria-current={on ? "page" : undefined} className={`tab ${on ? "on" : ""}`} onClick={() => { if (name === "Profile") return setEditing(true); setTab(name.toLowerCase() as typeof tab); setPicking(false); setMenu(false); setQ(""); }}><span className="relative"><Icon n={icon} />{n > 0 && <b className="badge absolute -right-3 -top-2">{n}</b>}</span>{name}</button>; })}</nav>
+        return <button key={name} aria-current={on ? "page" : undefined} className={`tab ${on ? "on" : ""}`} onClick={() => { setAdding(false); setTab(name.toLowerCase() as typeof tab); setPicking(false); setMenu(false); setQ(""); }}><span className="relative"><Icon n={icon} />{n > 0 && <b className="badge absolute -right-3 -top-2">{n}</b>}</span>{name}</button>; })}</nav>
     </aside>
     <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
       {!active ? <div className="rise m-auto px-6 text-center"><p className="float accent text-7xl font-extrabold">আলাপ</p><p className="muted mt-4">Pick a conversation, or start a new one.</p><button className="btn mt-6" onClick={() => { setTab("chats"); setMenu(true); }}>Start a conversation</button></div> : <>
@@ -432,16 +484,22 @@ export default function Chat() {
     </section>
     {editing && profile && <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setEditing(false)}>
       <form onSubmit={saveProfile} onClick={e => e.stopPropagation()} className="sheet panel line scroll max-h-full w-full max-w-sm space-y-4 overflow-y-auto rounded-3xl border p-6">
-        <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Your profile</h2><button type="button" className="icon" aria-label="Close" onClick={() => setEditing(false)}>✕</button></div>
-        <label className="flex cursor-pointer flex-col items-center gap-2"><span className="scale-150 py-3"><Av n={profile.display_name || myName} src={profile.avatar} /></span><span className="accent text-sm font-semibold">Change photo (up to 15 MB)</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="muted w-full text-xs" /></label>
+        <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Edit profile</h2><button type="button" className="icon" aria-label="Close" onClick={() => setEditing(false)}>✕</button></div>
+        <label className="flex cursor-pointer flex-col items-center gap-2"><span className="big">{shot ? <img src={shot} alt="" className="h-24 w-24 rounded-full object-cover" /> : <Av n={profile.display_name || myName} src={profile.avatar} />}</span><span className="accent text-sm font-semibold">Change photo (up to 15 MB)</span>
+          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f && f.size > 15728640) { e.target.value = ""; return setErr("Choose a photo under 15 MB."); } setShot(f ? URL.createObjectURL(f) : ""); }} /></label>
         <label className="block text-sm">Display name<input name="display_name" className="field mt-1" maxLength={40} defaultValue={profile.display_name ?? ""} placeholder={myName} /></label>
         <label className="block text-sm">Status<input name="status" className="field mt-1" maxLength={100} defaultValue={profile.status ?? ""} placeholder="What’s on your mind?" /></label>
         {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
-        <button className="btn w-full">Save profile</button>
-        <div className="flex items-center justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Teal", "Amber", "Blue"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-teal-500", "bg-amber-500", "bg-sky-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
-        <button type="button" role="switch" aria-checked={push} disabled={pushBusy} onClick={toggleNotify} className="soft flex w-full items-center justify-between rounded-2xl p-3 text-sm disabled:opacity-60"><span>🔔 Notifications <small className="muted">{pushBusy ? "Saving…" : push ? "On" : "Off"}</small></span><span aria-hidden className="switch" /></button>
-        {pushNote && <p role="alert" className="text-sm text-rose-300">{pushNote}</p>}
-        <button type="button" className="logout" disabled={leaving} onClick={logout}>{leaving ? <><i className="spin" /> Logging out…</> : <><Icon n="exit" /> Log out</>}</button></form></div>}
+        <button className="btn w-full">Save profile</button></form></div>}
+    {person && <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setViewing("")}>
+      <div role="dialog" aria-label={shownName(person)} onClick={e => e.stopPropagation()} className="sheet panel line scroll max-h-full w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl border p-5">
+        <div className="flex justify-end"><button className="icon" aria-label="Close" onClick={() => setViewing("")}>✕</button></div>
+        <div className="hero"><span className="big"><Av n={person.name} src={person.p.avatar} /></span><b className="text-xl">{shownName(person)}</b><small className="accent">@{person.name}</small>
+          {person.p.status && <p className="muted text-sm">{person.p.status}</p>}<small className="muted">{isOn(person.id) ? "Online" : seenAt[person.id] ? `Last seen ${when(seenAt[person.id])}` : ""}</small>
+          <span className="mt-2 flex gap-2"><button className="btn" onClick={() => { setViewing(""); setTab("chats"); start([person.name]); }}>Message</button><button className="btn" onClick={() => ring(person)}>Call</button></span></div>
+        {direct && <div className="text-sm"><Shared key={direct} chat={direct} zoom={setZoom} download={download} /></div>}
+        <div className="flex justify-center gap-2 text-sm"><button className="chip" onClick={() => unfriend(person.name)}>Remove friend</button><button className="chip text-rose-300" onClick={async () => { await friend(person.name, "block"); }}>Block</button></div>
+      </div></div>}
     {zoom && <button className="btn fixed bottom-6 left-1/2 z-[55] -translate-x-1/2" onClick={() => { const m = msgs.find(x => x.url === zoom); if (m) download(m); else window.open(zoom, "_blank"); }}>Save photo</button>}
     {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
     <Dialog />
