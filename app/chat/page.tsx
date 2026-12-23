@@ -51,6 +51,7 @@ export default function Chat() {
   const [group, setGroup] = useState(false), [info, setInfo] = useState(false), [recording, setRecording] = useState(false);
 
   const [prefs, setPrefs] = useState<Record<string, { muted: boolean; archived: boolean; cleared_at: string | null; nickname?: string | null }>>({}), [archive, setArchive] = useState(false);
+  const [ready, setReady] = useState(false);
   const load = useCallback(async () => {
     db.from("chat_prefs").select("*").then(({ data }) => setPrefs(Object.fromEntries((data ?? []).map(p => [p.conversation_id, p]))));
     const [m, i, f] = await Promise.all([
@@ -58,7 +59,7 @@ export default function Chat() {
       db.rpc("inbox"),
       db.from("friends").select("user_id,friend_id,status,a:profiles!friends_user_id_fkey(username,display_name,status,avatar),b:profiles!friends_friend_id_fkey(username,display_name,status,avatar)")]);
     const e = m.error || i.error || f.error; if (e) return setErr(e.message);
-    setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]);
+    setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]); setReady(true);
   }, []);
   const loadMsgs = useCallback(async (id: string) => {
     const pref = await db.from("chat_prefs").select("cleared_at").eq("conversation_id", id).maybeSingle();
@@ -77,7 +78,8 @@ export default function Chat() {
   const [profile, setProfile] = useState<Profile>(), [editing, setEditing] = useState(false), [lastSeen, setLastSeen] = useState("");
   useEffect(() => {
     if (!me) return;
-    db.auth.getUser().then(async ({ data }) => {
+    db.auth.getSession().then(async ({ data: { session } }) => {
+      const data = { user: session?.user };
       await usePhoto(me, data.user?.email ?? "");
       const p = await db.from("profiles").select("username,display_name,status,avatar").eq("id", me).single(); setProfile(p.data ?? undefined);
     });
@@ -118,7 +120,9 @@ export default function Chat() {
     get(); const t = setInterval(get, 60000); return () => clearInterval(t);
   }, [peer]);
   useEffect(() => {
-    db.auth.getUser().then(async ({ data }) => {
+    db.auth.getSession().then(async ({ data: { session }, error }) => {
+      const data = { user: session?.user };
+      if (!session && error?.name === "AuthRetryableFetchError") return setErr("Can’t connect. Check your internet, then reopen Alap.");
       const add = new URLSearchParams(location.search).get("add"); if (add) localStorage.setItem("add", add);
       applyLook();
       if (!data.user) return void (location.href = "/Alap/auth/");
@@ -187,9 +191,11 @@ export default function Chat() {
     const u = URL.createObjectURL(file); setPreview(u); return () => URL.revokeObjectURL(u);
   }, [file]);
 
-  const nameOf = (id: string) => members.find(m => m.user_id === id)?.profiles.display_name || members.find(m => m.user_id === id)?.profiles.username || "Former member";
+  const nicks: Record<string, string> = {};
+  members.forEach(m => { const n = prefs[m.conversation_id]?.nickname; if (n && m.user_id !== me && !m.conversations.is_group) nicks[m.user_id] = n; });
+  const nameOf = (id: string) => { const p = members.find(m => m.user_id === id)?.profiles; return nicks[id] || p?.display_name || p?.username || "Former member"; };
   const inChat = (id: string) => members.filter(m => m.conversation_id === id);
-  const label = (id: string) => prefs[id]?.nickname || inChat(id)[0]?.conversations.title || inChat(id).filter(m => m.user_id !== me).map(m => m.profiles.display_name || m.profiles.username).join(", ") || "Empty chat";
+  const label = (id: string) => prefs[id]?.nickname || inChat(id)[0]?.conversations.title || inChat(id).filter(m => m.user_id !== me).map(m => nameOf(m.user_id)).join(", ") || "Empty chat";
   const chats = [...box].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).filter(c => label(c.id).toLowerCase().includes(q.toLowerCase()));
   const pals = friends.map(f => { const sent = f.user_id === me; return { id: sent ? f.friend_id : f.user_id, name: (sent ? f.b : f.a).username, status: f.status, sent, p: sent ? f.b : f.a }; });
   const pic = (id: string) => { const o = inChat(id).filter(m => m.user_id !== me); return o.length === 1 && !o[0].conversations.is_group ? o[0].profiles.avatar : null; };
@@ -214,7 +220,7 @@ export default function Chat() {
   async function unfriend(name: string) {
     if (await ask({ title: `Remove ${name}?`, ok: "Remove" })) { await friend(name, "remove"); setViewing(""); }
   }
-  const shownName = (p: (typeof pals)[number]) => p.p.display_name || p.name;
+  const shownName = (p: (typeof pals)[number]) => nicks[p.id] || p.p.display_name || p.name;
   const match = pals.filter(p => `${shownName(p)} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => shownName(a).localeCompare(shownName(b)));
   const asks = match.filter(p => p.status === "pending"), mates = match.filter(p => p.status === "accepted"), blocked = match.filter(p => p.status === "blocked");
   const person = pals.find(p => p.id === viewing && p.status === "accepted");
@@ -268,8 +274,9 @@ export default function Chat() {
   }
   async function react(m: Msg, emoji: string) {
     const old = m.reactions.find(r => r.user_id === me);
-    if (old) await db.from("reactions").delete().match({ message_id: m.id, user_id: me });
-    if (old?.emoji !== emoji) await db.from("reactions").insert({ message_id: m.id, emoji });
+    let { error } = old ? await db.from("reactions").delete().match({ message_id: m.id, user_id: me }) : { error: null };
+    if (!error && old?.emoji !== emoji) ({ error } = await db.from("reactions").insert({ message_id: m.id, emoji }));
+    if (error) return setErr(error.message);
     patch(m.id, x => ({ ...x, reactions: [...x.reactions.filter(r => r.user_id !== me), ...(old?.emoji === emoji ? [] : [{ user_id: me, emoji }])] })); setSel("");
   }
   async function vote(m: Msg, option: number) {
@@ -343,7 +350,7 @@ export default function Chat() {
   async function download(m: Msg) {
     const { data, error } = await db.storage.from("media").download(m.file_path!);
     if (error) return setErr(error.message);
-    const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = m.file_name!; a.click(); URL.revokeObjectURL(a.href);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(data); a.download = m.file_name!; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   async function leave() {
     if (!await ask({ title: "Leave this chat?", ok: "Leave" })) return;
@@ -421,13 +428,13 @@ export default function Chat() {
         <button type="button" className="logout" disabled={leaving} onClick={logout}>{leaving ? <><i className="spin" /> Logging out…</> : <><Icon n="exit" /> Log out</>}</button>
       </div> : picking ? <form className="pop flex min-h-0 flex-1 flex-col gap-2" onSubmit={e => { e.preventDefault(); start(picked, String(new FormData(e.currentTarget).get("title"))); }}>
           <div className="flex justify-between"><b>{group ? "New group" : "New chat"}</b><button type="button" className="accent text-sm" onClick={() => setPicking(false)}>Cancel</button></div>
-          <div className="scroll flex-1 overflow-y-auto">{pals.filter(p => p.status === "accepted" && p.name.includes(q.toLowerCase())).map(p => <label key={p.name} className="row flex cursor-pointer items-center gap-3 rounded-2xl p-2"><Av n={p.name} src={p.p.avatar} /><span className="flex-1 truncate">{p.p.display_name || p.name}</span><input type={group ? "checkbox" : "radio"} checked={picked.includes(p.name)} onChange={e => setPicked(e.target.checked ? [...(group ? picked : []), p.name] : picked.filter(x => x !== p.name))} /></label>)}
+          <div className="scroll flex-1 overflow-y-auto">{pals.filter(p => p.status === "accepted" && `${shownName(p)} ${p.p.display_name ?? ""} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase())).map(p => <label key={p.name} className="row flex cursor-pointer items-center gap-3 rounded-2xl p-2"><Av n={p.name} src={p.p.avatar} /><span className="flex-1 truncate">{shownName(p)}</span><input type={group ? "checkbox" : "radio"} checked={picked.includes(p.name)} onChange={e => setPicked(e.target.checked ? [...(group ? picked : []), p.name] : picked.filter(x => x !== p.name))} /></label>)}
             {!pals.some(p => p.status === "accepted") && <p className="muted">Add friends first, in the Friends tab.</p>}</div>
           {group ? <input name="title" className="field" placeholder="Group name" aria-label="Group name" required /> : <input type="hidden" name="title" value="" />}
           <button className="btn" disabled={!picked.length}>{group ? "Create group" : "Start chat"}</button></form>
       : <>
         <div className="flex gap-2 text-xs">{[false, true].map(u => <button key={String(u)} className={`chip ${unreadOnly === u ? "mine" : ""}`} aria-pressed={unreadOnly === u} onClick={() => setUnreadOnly(u)}>{u ? "Unread" : "All"}</button>)}<button className={`chip ${archive ? "mine" : ""}`} aria-pressed={archive} onClick={() => setArchive(!archive)}>Archived</button></div>
-        <div className="scroll -mx-1 flex-1 space-y-1 overflow-y-auto px-1">{!chats.length && <p className="muted py-8 text-center">No chats yet. Press + to start one.</p>}
+        <div className="scroll -mx-1 flex-1 space-y-1 overflow-y-auto px-1">{!chats.length && <p className="muted py-8 text-center">{ready ? "No chats yet. Press + to start one." : "Loading chats…"}</p>}
           {chats.filter(c => shown(c) && (!unreadOnly || c.unread)).map((c, i) => <Swipe key={c.id} actions={[[prefs[c.id]?.muted ? "Unmute" : "Mute", "bg-slate-600", () => setPref(c.id, { muted: !prefs[c.id]?.muted })], [archive ? "Unarchive" : "Archive", "bg-amber-600", () => setPref(c.id, { archived: !archive })], ["Delete", "bg-rose-600", () => wipe(c.id)]]}><button onClick={() => open(c.id)} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`rise row flex w-full items-center gap-3 rounded-2xl p-3 text-left ${c.id === active ? "current" : ""}`}><Av n={label(c.id)} src={pic(c.id)} />
             <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{label(c.id)}{prefs[c.id]?.muted && " 🔕"}</b><small className="muted">{c.at && when(c.at)}</small></span>
               <span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${c.unread ? "font-semibold" : "muted"}`}>{c.body ?? "Say hello"}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</span></span></button></Swipe>)}</div>
@@ -451,7 +458,7 @@ export default function Chat() {
             <small className="muted w-full">New messages disappear for everyone after this time.</small></div>
           <button role="switch" aria-checked={!!prefs[active]?.muted} className="card w-full justify-between" onClick={() => setPref(active, { muted: !prefs[active]?.muted })}>Mute notifications <span aria-hidden className="switch" /></button>
           {conv?.is_group && <><h3 className="group-title">Members</h3>
-            {inChat(active).map(m => <div key={m.user_id} className="card"><Av n={m.profiles.username} src={m.profiles.avatar} /><span className="min-w-0 truncate">{m.profiles.display_name || m.profiles.username}</span></div>)}
+            {inChat(active).map(m => <div key={m.user_id} className="card"><Av n={m.profiles.username} src={m.profiles.avatar} /><span className="min-w-0 truncate">{nameOf(m.user_id)}</span></div>)}
             <button className="underline" onClick={async () => { const t = (await ask({ title: "Rename group", fields: ["New group name"], ok: "Save" }))?.[0]; if (t) rpc("group_rename", { c: active, title: t }); }}>Rename group</button>
             <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="chip m-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p></>}
           <h3 className="group-title">Photos and files</h3>

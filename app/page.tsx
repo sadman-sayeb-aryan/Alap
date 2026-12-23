@@ -1,6 +1,8 @@
 import Link from "next/link";
+import Resume from "./Resume";
 export default function Home() {
   return <main className="mx-auto max-w-6xl px-6 py-12">
+    <Resume />
     <section className="grid min-h-[75dvh] items-center gap-14 md:grid-cols-2">
       <div><p className="text-3xl font-bold accent">Alap · আলাপ</p>
         <h1 className="mt-4 pb-2 text-5xl font-extrabold leading-tight md:text-7xl">Good talk starts here.</h1>
