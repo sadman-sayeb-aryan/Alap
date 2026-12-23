@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
 import { Help, PhoneCard } from "./Help";
-import { HmmJar } from "./HmmJar";
+import { HmmJar, ChaPop, WordCard, WORD } from "./HmmJar";
 import { Once, covers } from "./Once";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { is_admin?: boolean; last_delivered_at?: string | null; conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
@@ -487,6 +487,7 @@ export default function Chat() {
     </aside>
     <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
       {!active ? <div className="rise m-auto px-6 text-center"><p className="float accent text-7xl font-extrabold">আলাপ</p><p className="muted mt-4">Pick a conversation, or start a new one.</p><button className="btn mt-6" onClick={() => { setTab("chats"); setMenu(true); }}>Start a conversation</button></div> : <>
+        <ChaPop key={"cha" + active} chat={active} me={me} last={msgs[msgs.length - 1]?.created_at + msgs.filter(m => m.body?.startsWith(WORD)).map(m => m.votes.map(v => v.option).join("")).join()} people={members.filter(m => m.conversation_id === active).map(m => ({ id: m.user_id, name: nameOf(m.user_id) }))} />
         <header key={active} className="slide flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}><Icon n="back" /></button><button type="button" aria-label="Open chat details" onClick={() => setInfo(true)}><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} /></button>
           <div className="min-w-0 flex-1 cursor-pointer" role="button" tabIndex={0} aria-expanded={info} onClick={() => setInfo(!info)} onKeyDown={e => e.key === "Enter" && setInfo(!info)}><b className="block truncate">{label(active)}{vanish > 0 && " ⏱"}</b>{peer && <span className="muted block truncate text-xs">@{others0[0].profiles.username}</span>}<p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
           {peer && <button className="icon" aria-label="Voice call" title="Voice call" onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: peer, name: label(active) } }))}><Icon n="phone" /></button>}<button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}><Icon n="search" /></button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}><Icon n="info" /></button><button className="icon !hidden md:!grid" aria-label="Leave chat" title="Leave chat" onClick={leave}><Icon n="exit" /></button></header>
@@ -509,7 +510,7 @@ export default function Chat() {
             {admin && <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="chip m-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p>}</>}
           <h3 className="group-title">Photos and files</h3>
           <Shared key={active} chat={active} zoom={setZoom} download={download} />
-          <HmmJar key={"jar" + active} chat={active} me={me} last={msgs[msgs.length - 1]?.created_at} people={members.filter(m => m.conversation_id === active).map(m => ({ id: m.user_id, name: nameOf(m.user_id) }))} />
+          <HmmJar key={"jar" + active} chat={active} me={me} last={msgs[msgs.length - 1]?.created_at + msgs.filter(m => m.body?.startsWith(WORD)).map(m => m.votes.map(v => v.option).join("")).join()} people={members.filter(m => m.conversation_id === active).map(m => ({ id: m.user_id, name: nameOf(m.user_id) }))} />
           {conv?.is_group ? <button className="logout" onClick={leave}>Exit group</button> : <>
             {peer && <button className="logout" onClick={() => friend(others0[0].profiles.username, iBlocked ? "remove" : "block")}>{iBlocked ? "Unblock" : "Block"}</button>}
             <button className="logout" onClick={() => wipe(active)}>Delete chat</button></>}
@@ -538,7 +539,7 @@ export default function Chat() {
                       <span className={`doc-icon ${pdf ? "bg-rose-600" : "bg-slate-600"}`}>{ext}</span>
                       <span className="min-w-0 text-left"><b className="doc-name">{m.file_name}</b><small className="opacity-70">{pdf ? "PDF document" : "File"} · Tap to open</small></span></a>
                     <button type="button" className="doc-save" aria-label={"Download " + m.file_name} onClick={() => download(m)}>⬇</button></div>; })()}
-                {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
+                {m.body?.startsWith(WORD) ? <WordCard body={m.body} sender={m.sender_id} votes={m.votes} me={me} members={members.filter(x => x.conversation_id === active).length} vote={k => vote(m, k)} /> : m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
                 </>}
                 <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : got ? " ✓✓ Delivered" : " ✓ Sent")}</footer>
@@ -550,7 +551,7 @@ export default function Chat() {
                 <button className="icon" aria-label="Reply" onClick={() => { setReply(m); setEdit(undefined); setSel(""); }}><Icon n="reply" /></button>
                 {!m.once && <button className="icon" aria-label="Forward" title="Forward" onClick={() => { setFwd(m); setSel(""); }}>↪</button>}
                 <button className="icon" aria-label="Pin" onClick={() => { rpc("pin", { c: active, m: m.id }); setSel(""); }}><Icon n="pin" /></button>
-                {own && m.body && !m.once && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}><Icon n="edit" /></button>}
+                {own && m.body && !m.once && !m.body.startsWith(WORD) && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}><Icon n="edit" /></button>}
                 {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : <Icon n="trash" />}</button>}</div></>}
             </div>; })}
           {typing && <p className="dots soft" aria-label="Typing"><i /><i /><i /></p>}
