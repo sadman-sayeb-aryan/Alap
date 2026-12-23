@@ -1,8 +1,11 @@
 "use client";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 export default function Bg() { const chat = usePathname().startsWith("/chat");
   // no 3D behind chats on phones: saves battery and keeps scrolling smooth
-  if (chat && typeof window !== "undefined" && matchMedia("(max-width: 767px)").matches) return null;
-  return <Scene dim={chat} />; }
+  // decided after loading, so the server and the phone render the same first page
+  const [show, setShow] = useState(false);
+  useEffect(() => setShow(!(chat && matchMedia("(max-width: 767px)").matches)), [chat]);
+  return show ? <Scene dim={chat} /> : null; }

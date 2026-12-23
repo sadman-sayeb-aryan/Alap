@@ -6,14 +6,14 @@ export default function Mobile() {
   useEffect(() => {
     const vv = window.visualViewport;
     // keep the screen above the on-screen keyboard
-    const fit = () => { if (!vv || vv.scale > 1.01) return; document.documentElement.style.setProperty("--app-h", vv.height + "px"); if (document.querySelector("main.app")) scrollTo(0, 0); };
-    fit(); vv?.addEventListener("resize", fit);
+    const fit = () => { if (!vv || vv.scale > 1.01) return; document.documentElement.style.setProperty("--app-h", vv.height + "px"); if (document.querySelector("main.app")) scrollTo(0, 0); document.documentElement.style.setProperty("--app-top", vv.offsetTop + "px"); };
+    fit(); vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
     const installed = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone;
     const later = localStorage.getItem("no-install");
     const ask = (e: Event) => { e.preventDefault(); if (!later) setPrompt(e); };
     addEventListener("beforeinstallprompt", ask);
     if (!installed && !later && /iPhone|iPad|iPod/.test(navigator.userAgent)) setIos(true);
-    return () => { vv?.removeEventListener("resize", fit); removeEventListener("beforeinstallprompt", ask); };
+    return () => { vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); removeEventListener("beforeinstallprompt", ask); };
   }, []);
   const close = () => { localStorage.setItem("no-install", "1"); setPrompt(undefined); setIos(false); };
   if (!prompt && !ios) return null;

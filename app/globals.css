@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Hind+Siliguri:wght@400;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Noto+Serif+Bengali:wght@600;800&family=Hind+Siliguri:wght@400;600;700&display=swap");
 @tailwind base; @tailwind components; @tailwind utilities;
 :root{--card:rgba(30,22,66,.55);--soft:rgba(255,255,255,.08);--line:rgba(255,255,255,.14);--ink:#f6f3ff;--muted:#c3bbe8;--brand:#ff5c93;--a:#4c1d7a;--b:#7a1b52;--c:#07545c;color-scheme:dark}
 body[data-theme=sunset]{--a:#7a2430;--b:#8a4a0c;--c:#4b1d5e;--brand:#ff8a4c}
@@ -135,3 +135,22 @@ body:has(main.app){position:fixed;inset:0;overflow:hidden;min-height:0}
 .group-title{padding:.5rem .25rem 0;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .hero{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:1.25rem .75rem;text-align:center;border-radius:1.5rem;background:linear-gradient(160deg,color-mix(in srgb,var(--glow) 24%,transparent),color-mix(in srgb,var(--glow2) 20%,transparent))}
 .big .avatar{width:6rem;height:6rem;font-size:2.25rem}
+
+/* Midnight Jamdani */
+body,body[data-theme=""]{--glow:#e2b857;--glow2:#4356a8;--brand:#e2b857;--on:#231a03;--out:#6e5520;--card:rgba(17,23,48,.86);--line:rgba(226,184,87,.18);--ink:#f5f0e4;--muted:#a9abc4}
+body[data-theme=sunset]{--glow:#ff7a6b;--glow2:#8e2c6a;--brand:#ff7a6b;--on:#2a0805;--out:#8f2f36}
+body,body[data-theme]{background:radial-gradient(at 0 0,color-mix(in srgb,var(--glow) 18%,transparent),transparent 45%),radial-gradient(at 100% 100%,color-mix(in srgb,var(--glow2) 40%,transparent),transparent 55%),#090d1f}
+.panel{background:#121833}
+.app h1,.app h2,main .float.accent{font-family:"Noto Serif Bengali",Georgia,serif;color:var(--glow)}
+.app .glass{border-color:color-mix(in srgb,var(--glow) 28%,transparent);box-shadow:0 24px 60px -30px #000,inset 0 1px 0 color-mix(in srgb,var(--glow) 25%,transparent)}
+.app section>header{border-bottom-color:color-mix(in srgb,var(--glow) 35%,transparent)}
+[aria-live="polite"].flex-1{background-color:#0c1127;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23e2b857' stroke-opacity='.09'%3E%3Cpath d='M28 8l8 8-8 8-8-8zM28 32l8 8-8 8-8-8zM16 20l8 8-8 8-8-8zM40 20l8 8-8 8-8-8zM28 25v6M25 28h6M0 0l5 5M56 0l-5 5M0 56l5-5M56 56l-5-5'/%3E%3C/svg%3E")}
+.bubble.soft{background:#1b2244;border:1px solid rgba(255,255,255,.07)}
+.bubble.own{border:1px solid color-mix(in srgb,var(--glow) 45%,transparent);background:linear-gradient(135deg,var(--out),color-mix(in srgb,var(--out) 65%,#101736))}
+.bubble footer{font-size:10.5px;letter-spacing:.02em}
+.card{background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border-color:color-mix(in srgb,var(--glow) 18%,transparent)}
+.avatar{box-shadow:0 0 0 2px color-mix(in srgb,var(--glow) 55%,transparent)}
+.app section>form{background:rgba(9,13,31,.7)}
+.app{margin-top:var(--app-top,0px)}
+.app section textarea{max-height:8rem}
+.app section>form .field:focus-visible{outline:none}

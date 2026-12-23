@@ -92,6 +92,9 @@ export default function Chat() {
     navigator.serviceWorker?.addEventListener("message", go);
     return () => navigator.serviceWorker?.removeEventListener("message", go);
   }, []);
+  // stay on the newest message when the keyboard opens or a photo finishes loading
+  const stick = () => { if (bottom.current) requestAnimationFrame(() => list.current?.scrollTo({ top: list.current.scrollHeight })); };
+  useEffect(() => { const vv = window.visualViewport; vv?.addEventListener("resize", stick); return () => vv?.removeEventListener("resize", stick); }, []);
   const others0 = members.filter(m => m.conversation_id === active && m.user_id !== me);
   const peer = others0.length === 1 && !others0[0].conversations.is_group ? others0[0].user_id : "";
   useEffect(() => {
@@ -392,7 +395,7 @@ export default function Chat() {
           {profile?.status && <p className="muted text-sm">{profile.status}</p>}
           <span className="mt-2 flex gap-2 text-sm"><button className="btn" disabled={!profile} onClick={() => setEditing(true)}>Edit profile</button><button className="chip" onClick={invite}>Share link</button></span></div>
         <h3 className="group-title">Appearance</h3>
-        <div className="card justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Teal", "Amber", "Blue"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-teal-500", "bg-amber-500", "bg-sky-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
+        <div className="card justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Gold", "Crimson", "Blue"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-amber-400", "bg-rose-600", "bg-sky-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
         <h3 className="group-title">Notifications</h3>
         <button type="button" role="switch" aria-checked={push} disabled={pushBusy} onClick={toggleNotify} className="card w-full justify-between text-sm disabled:opacity-60"><span>This device <small className="muted">{pushBusy ? "Saving…" : push ? "On" : "Off"}</small></span><span aria-hidden className="switch" /></button>
         {pushNote && <p role="alert" className="text-sm text-rose-300">{pushNote}</p>}
@@ -432,7 +435,7 @@ export default function Chat() {
         {conv?.pinned && msgs.some(m => m.id === conv.pinned) && <div className="flex gap-2 mark px-4 py-2 text-sm"><span className="min-w-0 flex-1 truncate"><Icon n="pin" /> {msgs.find(m => m.id === conv.pinned)?.body || "Pinned file"}</span><button className="underline" onClick={() => rpc("pin", { c: active, m: null })}>Unpin</button></div>}
         {find !== undefined && <input autoFocus className="field" placeholder="Search recent messages" aria-label="Search messages" value={find} onChange={e => setFind(e.target.value)} />}
         {err && <button role="alert" className="p-2 text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
-        <div ref={list} aria-live="polite" className="flex-1 overflow-y-auto p-3 md:px-8" onScroll={e => { const x = e.currentTarget; bottom.current = x.scrollHeight - x.scrollTop - x.clientHeight < 80; if (bottom.current) setFresh(false); }}>
+        <div ref={list} onLoadCapture={stick} aria-live="polite" className="flex-1 overflow-y-auto p-3 md:px-8" onScroll={e => { const x = e.currentTarget; bottom.current = x.scrollHeight - x.scrollTop - x.clientHeight < 80; if (bottom.current) setFresh(false); }}>
           {msgs.length >= limit.current && <button className="mx-auto block underline" onClick={() => { limit.current += 100; loadMsgs(active); }}>Load earlier messages</button>}
           {!msgs.length && <p className="text-center muted">No messages yet. Say hello.</p>}
           {msgs.map((m, i) => { const own = m.sender_id === me, prev = msgs[i - 1], quoted = msgs.find(x => x.id === m.reply_to);
@@ -474,12 +477,12 @@ export default function Chat() {
         <form onSubmit={e => { e.preventDefault(); setEmoji(false); send(); }} className="line flex items-end gap-1 border-t p-3">
           <button type="button" className="icon !hidden md:!grid" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Icon n="smile" /></button>
           <label className="icon" title="Attach a file"><Icon n="clip" /><input type="file" aria-label="Attach a file" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-          <button type="button" className={`icon ${recording ? "animate-pulse !bg-rose-600" : ""}`} aria-label={recording ? "Stop recording" : "Record voice message"} disabled={!!edit} onClick={voice}><Icon n={recording ? "stop" : "mic"} /></button>
-          <button type="button" className="icon" aria-label="Create poll" onClick={poll}><Icon n="poll" /></button>
+          <button type="button" className={`icon ${text && !recording ? "!hidden md:!grid" : ""} ${recording ? "animate-pulse !bg-rose-600" : ""}`} aria-label={recording ? "Stop recording" : "Record voice message"} disabled={!!edit} onClick={voice}><Icon n={recording ? "stop" : "mic"} /></button>
+          <button type="button" className={`icon ${text ? "!hidden md:!grid" : ""}`} aria-label="Create poll" onClick={poll}><Icon n="poll" /></button>
           <textarea rows={Math.min(5, text.split("\n").length)} className="field min-w-0 resize-none" aria-label="Message" placeholder="Write a message" value={text} onChange={e => type(e.target.value)}
             onPaste={e => { const f = e.clipboardData.files[0]; if (f && !edit) { e.preventDefault(); setFile(f); } }}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } }} />
-          <button className="btn !px-3" aria-label={edit ? "Save" : "Send"} disabled={busy}>{busy ? "…" : edit ? "Save" : <Icon n="send" />}</button>
+          <button onPointerDown={e => e.preventDefault()} className="btn !px-3" aria-label={edit ? "Save" : "Send"} disabled={busy}>{busy ? "…" : edit ? "Save" : <Icon n="send" />}</button>
         </form></>}
     </section>
     {editing && profile && <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setEditing(false)}>
