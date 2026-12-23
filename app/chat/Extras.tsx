@@ -33,24 +33,58 @@ export function Voice({ src, id }: { src: string; id: string }) {
   </div>;
 }
 
-let x = 0, y = 0, hold: number | undefined, tap = 0, skip = false;
-export function gestures(open: () => void, reply: () => void, heart: () => void) {
+// short-lived decorations: added to the page, then removed when their animation is over
+function spark(cls: string, text: string, x: number, y: number, vars: Record<string, string> = {}) {
+  const el = document.createElement("span");
+  el.className = cls; el.textContent = text; el.setAttribute("aria-hidden", "true");
+  el.style.left = x + "px"; el.style.top = y + "px";
+  for (const k in vars) el.style.setProperty(k, vars[k]);
+  el.addEventListener("animationend", () => el.remove());
+  setTimeout(() => el.remove(), 3000);
+  document.body.append(el);
+}
+export function burstHeart(x: number, y: number) {
+  spark("fx fx-heart", "❤️", x, y);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2, d = 55 + Math.random() * 45;
+    spark("fx fx-bit", i % 3 ? "❤️" : "💖", x, y, { "--x": `${Math.cos(a) * d}px`, "--y": `${Math.sin(a) * d}px` });
+  }
+}
+export function floatEmoji(id: string, emoji: string) {
+  const r = document.querySelector(`#m${CSS.escape(id)} article`)?.getBoundingClientRect();
+  if (!r || r.bottom < 0 || r.top > innerHeight) return;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  for (let i = 0; i < 7; i++) spark("fx fx-float", emoji, x + (i ? (Math.random() - .5) * 90 : 0), y, {
+    "--x": `${(Math.random() - .5) * 120}px`, "--rise": `${-(y * (i ? .4 + Math.random() * .5 : .95))}px`,
+    "--size": i ? `${1.1 + Math.random()}rem` : "3rem", "--delay": `${i * 90}ms`,
+  });
+}
+
+let x = 0, y = 0, hold: number | undefined, single: number | undefined, tap = 0, tapped: EventTarget | null = null, skip = false, axis = "";
+export function gestures(open: () => void, heart: (x: number, y: number) => void, view: (url: string) => void) {
   const stop = () => clearTimeout(hold);
+  const reset = (el: HTMLElement) => { stop(); el.style.translate = ""; el.style.removeProperty("--pull"); };
   return {
-    onTouchStart: (e: React.TouchEvent) => { x = e.touches[0].clientX; y = e.touches[0].clientY; skip = false; hold = window.setTimeout(() => { skip = true; navigator.vibrate?.(15); open(); }, 450); },
+    onTouchStart: (e: React.TouchEvent) => { x = e.touches[0].clientX; y = e.touches[0].clientY; axis = (e.target as Element).closest("video") ? "y" : ""; skip = false; hold = window.setTimeout(() => { skip = true; navigator.vibrate?.(15); open(); }, 450); },
     onTouchMove: (e: React.TouchEvent<HTMLElement>) => {
       const dx = e.touches[0].clientX - x, dy = Math.abs(e.touches[0].clientY - y);
-      if (Math.abs(dx) > 10 || dy > 10) stop();
-      e.currentTarget.style.translate = dx > 10 && dy < 30 ? `${Math.min(dx, 70)}px` : "";
+      if (Math.abs(dx) > 10 || dy > 10) { stop(); axis ||= dx > dy ? "x" : "y"; }
+      if (axis !== "x") return;
+      const pull = Math.max(0, Math.min(dx, 72)), el = e.currentTarget;
+      if (pull > 55 && parseFloat(el.style.translate || "0") <= 55) navigator.vibrate?.(10);
+      el.style.translate = `${pull}px`; el.style.setProperty("--pull", String(Math.min(1, pull / 55)));
     },
-    onTouchEnd: (e: React.TouchEvent<HTMLElement>) => { stop(); if (parseInt(e.currentTarget.style.translate) > 55) { skip = true; reply(); } e.currentTarget.style.translate = ""; },
-    onTouchCancel: (e: React.TouchEvent<HTMLElement>) => { stop(); e.currentTarget.style.translate = ""; },
-    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); open(); },
+    onTouchEnd: (e: React.TouchEvent<HTMLElement>) => { const far = parseFloat(e.currentTarget.style.translate || "0") > 55; reset(e.currentTarget); if (far) { skip = true; open(); } },
+    onTouchCancel: (e: React.TouchEvent<HTMLElement>) => reset(e.currentTarget),
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); stop(); open(); },
     onClick: (e: React.MouseEvent<HTMLElement>) => {
       if (skip) return void (skip = false);
-      if (Date.now() - tap < 300) {
-        heart(); const s = document.createElement("span"); s.textContent = "❤️"; s.className = "burst"; e.currentTarget.append(s); setTimeout(() => s.remove(), 700); tap = 0;
-      } else tap = Date.now();
+      clearTimeout(single);
+      if (tapped === e.currentTarget && Date.now() - tap < 300) { tap = 0; heart(e.clientX, e.clientY); return; }
+      tap = Date.now(); tapped = e.currentTarget;
+      // a photo waits a moment before opening, so that a double tap can still reach it
+      const url = (e.target as Element).closest<HTMLElement>("[data-zoom]")?.dataset.zoom;
+      if (url) single = window.setTimeout(() => view(url), 300);
     },
   };
 }
