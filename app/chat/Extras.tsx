@@ -56,7 +56,7 @@ export function gestures(open: () => void, reply: () => void, heart: () => void)
 }
 
 export function Swipe({ children, actions }: { children: React.ReactNode; actions: [string, string, () => void][] }) {
-  const [dx, setDx] = useState(0), s = useRef({ x: 0, y: 0, from: 0, moved: false }), W = 210;
+  const [dx, setDx] = useState(0), s = useRef({ x: 0, y: 0, from: 0, moved: false }), W = 260;
   return <div className="relative shrink-0 overflow-hidden rounded-2xl" onContextMenu={e => { e.preventDefault(); setDx(dx ? 0 : -W); }}
     onTouchStart={e => { s.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, from: dx, moved: false }; }}
     onTouchMove={e => { const x = e.touches[0].clientX - s.current.x, y = e.touches[0].clientY - s.current.y;

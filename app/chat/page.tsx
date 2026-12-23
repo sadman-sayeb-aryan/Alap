@@ -9,7 +9,7 @@ import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
 import { Help, PhoneCard } from "./Help";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
-type Member = { conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
+type Member = { is_admin?: boolean; last_delivered_at?: string | null; conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
 type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
 type Friend = { user_id: string; friend_id: string; status: string; a: Profile; b: Profile };
 type Box = { id: string; body: string | null; at: string | null; unread: number };
@@ -51,16 +51,16 @@ export default function Chat() {
   const room = useRef<RealtimeChannel | null>(null), list = useRef<HTMLDivElement>(null), bottom = useRef(true), current = useRef(""), timer = useRef<number>(undefined), seen = useRef(""), limit = useRef(100), rec = useRef<MediaRecorder | null>(null);
   const [group, setGroup] = useState(false), [info, setInfo] = useState(false), [recording, setRecording] = useState(false);
 
-  const [prefs, setPrefs] = useState<Record<string, { muted: boolean; archived: boolean; cleared_at: string | null; nickname?: string | null }>>({}), [archive, setArchive] = useState(false);
+  const [prefs, setPrefs] = useState<Record<string, { muted: boolean; archived: boolean; cleared_at: string | null; nickname?: string | null; pinned?: boolean }>>({}), [archive, setArchive] = useState(false);
   const [ready, setReady] = useState(false);
   const load = useCallback(async () => {
     db.from("chat_prefs").select("*").then(({ data }) => setPrefs(Object.fromEntries((data ?? []).map(p => [p.conversation_id, p]))));
     const [m, i, f] = await Promise.all([
-      db.from("members").select("conversation_id,user_id,last_read_at,profiles(username,display_name,status,avatar),conversations(title,is_group,pinned)"),
+      db.from("members").select("*,profiles(username,display_name,status,avatar),conversations(title,is_group,pinned)"),
       db.rpc("inbox"),
       db.from("friends").select("user_id,friend_id,status,a:profiles!friends_user_id_fkey(username,display_name,status,avatar),b:profiles!friends_friend_id_fkey(username,display_name,status,avatar)")]);
     const e = m.error || i.error || f.error; if (e) return setErr(e.message);
-    setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]); setReady(true);
+    setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]); db.rpc("delivered").then(() => {}); setReady(true);
   }, []);
   const loadMsgs = useCallback(async (id: string) => {
     const pref = await db.from("chat_prefs").select("cleared_at").eq("conversation_id", id).maybeSingle();
@@ -140,6 +140,7 @@ export default function Chat() {
     const on = (table: string, fn: (type: string, row: any) => void) => ch.on("postgres_changes", { event: "*", schema: "public", table }, p => fn(p.eventType, p.eventType === "DELETE" ? p.old : p.new));
     on("messages", async (type, row) => {
       if (type === "DELETE") { setMsgs(x => x.filter(m => m.id !== row.id)); return void load(); }
+      if (type === "INSERT" && row.sender_id !== me) db.rpc("delivered").then(() => {});
       if (row.conversation_id === current.current) {
         const m = await sign(row);
         if (row.conversation_id === current.current) upsert(m);
@@ -153,8 +154,8 @@ export default function Chat() {
     on("members", (type, row) => {
       const same = (m: Member) => m.conversation_id === row.conversation_id && m.user_id === row.user_id;
       if (type === "INSERT") load();
-      else if (type === "DELETE") { setMembers(x => x.filter(m => !same(m))); if (row.user_id === me) setBox(x => x.filter(b => b.id !== row.conversation_id)); }
-      else setMembers(x => x.map(m => same(m) ? { ...m, last_read_at: row.last_read_at } : m));
+      else if (type === "DELETE") { setMembers(x => x.filter(m => !same(m))); if (row.user_id === me) setBox(x => x.filter(b => b.id !== row.conversation_id)); if (row.user_id === me && row.conversation_id === current.current) history.back(); }
+      else setMembers(x => x.map(m => same(m) ? { ...m, ...row } : m));
     });
     on("conversations", (_, row) => { if (row.id === current.current) setVanish(row.disappear_seconds ?? 0); setMembers(x => x.map(m => m.conversation_id === row.id ? { ...m, conversations: { title: row.title, is_group: row.is_group, pinned: row.pinned } } : m)); });
     on("profiles", (_, row) => setMembers(x => x.map(m => m.user_id === row.id ? { ...m, profiles: row } : m)));
@@ -197,7 +198,7 @@ export default function Chat() {
   const nameOf = (id: string) => { const p = members.find(m => m.user_id === id)?.profiles; return nicks[id] || p?.display_name || p?.username || "Former member"; };
   const inChat = (id: string) => members.filter(m => m.conversation_id === id);
   const label = (id: string) => prefs[id]?.nickname || inChat(id)[0]?.conversations.title || inChat(id).filter(m => m.user_id !== me).map(m => nameOf(m.user_id)).join(", ") || "Empty chat";
-  const chats = [...box].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).filter(c => label(c.id).toLowerCase().includes(q.toLowerCase()));
+  const chats = [...box].sort((a, b) => Number(!!prefs[b.id]?.pinned) - Number(!!prefs[a.id]?.pinned) || (b.at ?? "").localeCompare(a.at ?? "")).filter(c => label(c.id).toLowerCase().includes(q.toLowerCase()));
   const pals = friends.map(f => { const sent = f.user_id === me; return { id: sent ? f.friend_id : f.user_id, name: (sent ? f.b : f.a).username, status: f.status, sent, p: sent ? f.b : f.a }; });
   const pic = (id: string) => { const o = inChat(id).filter(m => m.user_id !== me); return o.length === 1 && !o[0].conversations.is_group ? o[0].profiles.avatar : null; };
 
@@ -369,6 +370,23 @@ export default function Chat() {
   }
 
   const conv = inChat(active)[0]?.conversations;
+  const admin = inChat(active).find(m => m.user_id === me)?.is_admin !== false;
+  const [fwd, setFwd] = useState<Msg>();
+  async function forward(to: string) {
+    const m = fwd; if (!m || busy) return;
+    setBusy(true); setErr("");
+    let extra = {};
+    if (m.file_path) {
+      const path = `${to}/${crypto.randomUUID()}`, got = await db.storage.from("media").download(m.file_path);
+      const up = got.error ? got : await db.storage.from("media").upload(path, got.data, { contentType: m.file_type ?? undefined });
+      if (up.error) { setBusy(false); setFwd(undefined); return setErr("Couldn’t forward the file: " + up.error.message); }
+      extra = { file_path: path, file_name: m.file_name, file_type: m.file_type };
+    }
+    const { error } = await db.from("messages").insert({ conversation_id: to, body: m.body, ...extra });
+    setBusy(false); setFwd(undefined);
+    if (error) return setErr(error.message);
+    load(); open(to);
+  }
   async function rpc(fn: string, args: object) { const { error } = await db.rpc(fn, args); if (error) setErr(error.message); else load(); }
   async function invite() {
     const url = `${location.origin}/Alap/chat/?add=${myName}`;
@@ -446,8 +464,8 @@ export default function Chat() {
       : <>
         <div className="flex gap-2 text-xs">{[false, true].map(u => <button key={String(u)} className={`chip ${unreadOnly === u ? "mine" : ""}`} aria-pressed={unreadOnly === u} onClick={() => setUnreadOnly(u)}>{u ? "Unread" : "All"}</button>)}<button className={`chip ${archive ? "mine" : ""}`} aria-pressed={archive} onClick={() => setArchive(!archive)}>Archived</button></div>
         <div className="scroll -mx-1 flex-1 space-y-1 overflow-y-auto px-1">{!chats.length && <p className="muted py-8 text-center">{ready ? "No chats yet. Press + to start one." : "Loading chats…"}</p>}
-          {chats.filter(c => shown(c) && (!unreadOnly || c.unread)).map((c, i) => <Swipe key={c.id} actions={[[prefs[c.id]?.muted ? "Unmute" : "Mute", "bg-slate-600", () => setPref(c.id, { muted: !prefs[c.id]?.muted })], [archive ? "Unarchive" : "Archive", "bg-amber-600", () => setPref(c.id, { archived: !archive })], ["Delete", "bg-rose-600", () => wipe(c.id)]]}><button onClick={() => open(c.id)} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`rise row flex w-full items-center gap-3 rounded-2xl p-3 text-left ${c.id === active ? "current" : ""}`}><Av n={label(c.id)} src={pic(c.id)} />
-            <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{label(c.id)}{prefs[c.id]?.muted && " 🔕"}</b><small className="muted">{c.at && when(c.at)}</small></span>
+          {chats.filter(c => shown(c) && (!unreadOnly || c.unread)).map((c, i) => <Swipe key={c.id} actions={[[prefs[c.id]?.pinned ? "Unpin" : "Pin", "bg-teal-600", () => setPref(c.id, { pinned: !prefs[c.id]?.pinned })], [prefs[c.id]?.muted ? "Unmute" : "Mute", "bg-slate-600", () => setPref(c.id, { muted: !prefs[c.id]?.muted })], [archive ? "Unarchive" : "Archive", "bg-amber-600", () => setPref(c.id, { archived: !archive })], ["Delete", "bg-rose-600", () => wipe(c.id)]]}><button onClick={() => open(c.id)} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`rise row flex w-full items-center gap-3 rounded-2xl p-3 text-left ${c.id === active ? "current" : ""}`}><Av n={label(c.id)} src={pic(c.id)} />
+            <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="min-w-0 flex-1 truncate">{label(c.id)}{prefs[c.id]?.pinned && " 📌"}{prefs[c.id]?.muted && " 🔕"}</b><small className="muted">{c.at && when(c.at)}</small></span>
               <span className="flex items-center gap-2"><span className={`min-w-0 flex-1 truncate text-sm ${c.unread ? "font-semibold" : "muted"}`}>{c.body ?? "Say hello"}</span>{c.unread > 0 && <b className="badge">{c.unread}</b>}</span></span></button></Swipe>)}</div>
       </>}
       <nav aria-label="Main" className="line -mx-4 -mb-4 grid grid-cols-4 border-t px-2 py-2 text-xs">{([["chats", "Chats", box.filter(c => c.unread && !prefs[c.id]?.muted && !prefs[c.id]?.archived).length], ["phone", "Calls", 0], ["friends", "Friends", pals.filter(p => p.status === "pending" && !p.sent).length], ["user", "Profile", 0]] as const).map(([icon, name, n]) => { const on = name.toLowerCase() === tab;
@@ -464,14 +482,17 @@ export default function Chat() {
           {err && <button role="alert" className="text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
           <h3 className="group-title">Nickname (only you see it)</h3>
           <form key={"nick:" + active + (prefs[active]?.nickname ?? "")} className="flex gap-2" onSubmit={e => { e.preventDefault(); setPref(active, { nickname: String(new FormData(e.currentTarget).get("nick")).trim() || null }); }}><input name="nick" autoComplete="off" maxLength={40} className="field min-w-0" placeholder="Add a nickname" aria-label="Nickname" defaultValue={prefs[active]?.nickname ?? ""} /><button className="btn">Save</button></form>
+          <button className="card w-full justify-between text-sm" onClick={() => setPref(active, { pinned: !prefs[active]?.pinned })}>{prefs[active]?.pinned ? "Unpin chat" : "Pin chat to top"} <span aria-hidden>📌</span></button>
           <h3 className="group-title">Disappearing messages</h3>
           <div className="card flex-wrap">{([[0, "Off"], [3600, "1 hour"], [86400, "1 day"], [604800, "7 days"]] as const).map(([n, t]) => <button key={n} className={`chip ${vanish === n ? "mine" : ""}`} aria-pressed={vanish === n} onClick={() => disappear(n)}>{t}</button>)}
             <small className="muted w-full">New messages disappear for everyone after this time.</small></div>
           <button role="switch" aria-checked={!!prefs[active]?.muted} className="card w-full justify-between" onClick={() => setPref(active, { muted: !prefs[active]?.muted })}>Mute notifications <span aria-hidden className="switch" /></button>
           {conv?.is_group && <><h3 className="group-title">Members</h3>
-            {inChat(active).map(m => <div key={m.user_id} className="card"><Av n={m.profiles.username} src={m.profiles.avatar} /><span className="min-w-0 truncate">{nameOf(m.user_id)}</span></div>)}
+            {inChat(active).map(m => <div key={m.user_id} className="card"><Av n={m.profiles.username} src={m.profiles.avatar} /><span className="min-w-0 flex-1 truncate">{nameOf(m.user_id)}{m.is_admin && <small className="accent"> Admin</small>}</span>
+              {admin && m.user_id !== me && <span className="flex gap-1 text-xs">{m.is_admin === false && <button className="chip" onClick={() => rpc("group_member", { c: active, who: m.user_id, act: "admin" })}>Make admin</button>}
+                <button className="chip text-rose-300" onClick={async () => { if (await ask({ title: `Remove ${nameOf(m.user_id)} from the group?`, ok: "Remove" })) rpc("group_member", { c: active, who: m.user_id, act: "remove" }); }}>Remove</button></span>}</div>)}
             <button className="underline" onClick={async () => { const t = (await ask({ title: "Rename group", fields: ["New group name"], ok: "Save" }))?.[0]; if (t) rpc("group_rename", { c: active, title: t }); }}>Rename group</button>
-            <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="chip m-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p></>}
+            {admin && <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="chip m-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p>}</>}
           <h3 className="group-title">Photos and files</h3>
           <Shared key={active} chat={active} zoom={setZoom} download={download} />
           {conv?.is_group ? <button className="logout" onClick={leave}>Exit group</button> : <>
@@ -486,7 +507,7 @@ export default function Chat() {
           {!msgs.length && <p className="text-center muted">No messages yet. Say hello.</p>}
           {msgs.map((m, i) => { const own = m.sender_id === me, prev = msgs[i - 1], quoted = msgs.find(x => x.id === m.reply_to);
             const day = new Date(m.created_at).toDateString(), newDay = !prev || new Date(prev.created_at).toDateString() !== day, first = newDay || prev.sender_id !== m.sender_id;
-            const others = inChat(active).filter(x => x.user_id !== me), read = others.length > 0 && others.every(x => new Date(x.last_read_at) >= new Date(m.created_at));
+            const others = inChat(active).filter(x => x.user_id !== me), read = others.length > 0 && others.every(x => new Date(x.last_read_at) >= new Date(m.created_at)), got = others.length > 0 && others.every(x => !!x.last_delivered_at && new Date(x.last_delivered_at) >= new Date(m.created_at));
             if (find && !(m.body || m.file_name || "").toLowerCase().includes(find.toLowerCase())) return null;
             const next = msgs[i + 1], last = !next || next.sender_id !== m.sender_id || new Date(next.created_at).toDateString() !== day;
             return <div key={m.id} id={"m" + m.id} className={first ? "mt-4" : "mt-0.5"}>
@@ -503,13 +524,14 @@ export default function Chat() {
                     <button type="button" className="doc-save" aria-label={"Download " + m.file_name} onClick={() => download(m)}>⬇</button></div>; })()}
                 {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
-                <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : " ✓ Sent")}</footer>
+                <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : got ? " ✓✓ Delivered" : " ✓ Sent")}</footer>
               </article>
               {m.reactions.length > 0 && <p className={`text-sm ${own ? "text-right" : ""}`}>{m.reactions.map(r => r.emoji).join(" ")}</p>}
               {sel === m.id && <><button aria-label="Close menu" className="fixed inset-0 z-20 bg-black/50" onClick={() => setSel("")} /><div className="menu sheet panel line">
                 {["❤️", "😂", "👍", "😮", "😢"].map(x => <button key={x} className="icon" onClick={() => react(m, x)}>{x}</button>)}
                 <hr className="line w-full" />
                 <button className="icon" aria-label="Reply" onClick={() => { setReply(m); setEdit(undefined); setSel(""); }}><Icon n="reply" /></button>
+                <button className="icon" aria-label="Forward" title="Forward" onClick={() => { setFwd(m); setSel(""); }}>↪</button>
                 <button className="icon" aria-label="Pin" onClick={() => { rpc("pin", { c: active, m: m.id }); setSel(""); }}><Icon n="pin" /></button>
                 {own && m.body && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}><Icon n="edit" /></button>}
                 {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : <Icon n="trash" />}</button>}</div></>}
@@ -522,6 +544,7 @@ export default function Chat() {
         {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
         <form onSubmit={e => { e.preventDefault(); setEmoji(false); send(); }} className="line flex items-end gap-1 border-t p-3">
           <button type="button" className="icon !hidden md:!grid" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Icon n="smile" /></button>
+          <label className="icon" title="Take a photo">📷<input type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
           <label className="icon" title="Attach a file"><Icon n="clip" /><input type="file" aria-label="Attach a file" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
           <button type="button" className={`icon ${text && !recording ? "!hidden md:!grid" : ""} ${recording ? "animate-pulse !bg-rose-600" : ""}`} aria-label={recording ? "Stop recording" : "Record voice message"} disabled={!!edit} onClick={voice}><Icon n={recording ? "stop" : "mic"} /></button>
           <button type="button" className={`icon ${text ? "!hidden md:!grid" : ""}`} aria-label="Create poll" onClick={poll}><Icon n="poll" /></button>
@@ -551,6 +574,12 @@ export default function Chat() {
       </div></div>}
     {zoom && <button className="btn fixed bottom-6 left-1/2 z-[55] -translate-x-1/2" onClick={() => { const m = msgs.find(x => x.url === zoom); if (m) download(m); else window.open(zoom, "_blank"); }}>Save photo</button>}
     {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
+    {fwd && <div className="fixed inset-0 z-[60] grid place-items-end bg-black/60 p-3 sm:place-items-center" onClick={() => setFwd(undefined)}>
+      <div role="dialog" aria-label="Forward to" className="sheet panel line scroll max-h-[70dvh] w-full max-w-sm space-y-2 overflow-y-auto rounded-3xl border p-5" onClick={e => e.stopPropagation()}>
+        <h2 className="text-xl font-bold">{busy ? "Forwarding…" : "Forward to"}</h2>
+        {box.map(c => <button key={c.id} disabled={busy} className="row flex w-full items-center gap-3 rounded-2xl p-2 text-left" onClick={() => forward(c.id)}><Av n={label(c.id)} src={pic(c.id)} /><span className="min-w-0 truncate">{label(c.id)}</span></button>)}
+        <button className="chip" onClick={() => setFwd(undefined)}>Cancel</button>
+      </div></div>}
     <Dialog />
     <Call me={me} myName={profile?.display_name || myName} />
   </main>;
