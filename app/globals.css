@@ -202,3 +202,9 @@ body[data-wall=dots] [aria-live="polite"].flex-1{background-image:radial-gradien
 @keyframes splash-rise{from{transform:translateY(1rem);opacity:0}}
 @keyframes splash-out{to{opacity:0;transform:scale(1.08);visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.splash *,.splash *:before,.splash *:after{animation:none!important}.splash{animation-delay:.8s}}
+
+/* hmm jar */
+.jar{width:9rem;min-height:8rem;margin:.75rem auto;display:flex;flex-wrap:wrap-reverse;align-content:flex-start;justify-content:center;padding:.5rem;border:3px solid #ffffff88;border-top-width:8px;border-radius:.75rem .75rem 2rem 2rem}
+.jar i{font-style:normal;font-size:1.6rem;animation:coin .4s ease-in backwards}
+.jar .mine-coin{filter:hue-rotate(90deg)}
+@keyframes coin{from{transform:translateY(-3rem);opacity:0}}

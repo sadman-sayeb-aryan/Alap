@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
 import { Help, PhoneCard } from "./Help";
+import { HmmJar } from "./HmmJar";
 import { Once, covers } from "./Once";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { is_admin?: boolean; last_delivered_at?: string | null; conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
@@ -508,6 +509,7 @@ export default function Chat() {
             {admin && <p>Add a friend: {pals.filter(p => p.status === "accepted" && !inChat(active).some(m => m.profiles.username === p.name)).map(p => <button key={p.name} className="chip m-1" onClick={() => rpc("group_add", { c: active, name: p.name })}>+ {p.name}</button>)}</p>}</>}
           <h3 className="group-title">Photos and files</h3>
           <Shared key={active} chat={active} zoom={setZoom} download={download} />
+          <HmmJar key={"jar" + active} chat={active} me={me} last={msgs[msgs.length - 1]?.created_at} people={members.filter(m => m.conversation_id === active).map(m => ({ id: m.user_id, name: nameOf(m.user_id) }))} />
           {conv?.is_group ? <button className="logout" onClick={leave}>Exit group</button> : <>
             {peer && <button className="logout" onClick={() => friend(others0[0].profiles.username, iBlocked ? "remove" : "block")}>{iBlocked ? "Unblock" : "Block"}</button>}
             <button className="logout" onClick={() => wipe(active)}>Delete chat</button></>}
