@@ -10,7 +10,7 @@ export function Dialog() {
   useEffect(() => { show = set; }, []);
   if (!a) return null;
   const end = (v: string[] | null) => { set(undefined); a.done(v); };
-  return <div className="fixed inset-0 z-[60] grid place-items-end bg-black/60 p-3 sm:place-items-center" onClick={() => end(null)}>
+  return <div className="overlay fixed inset-0 z-[60] grid place-items-end bg-black/60 p-3 sm:place-items-center" onClick={() => end(null)}>
     <form role="dialog" aria-label={a.title} className="sheet panel line max-h-full w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl border p-6" onClick={e => e.stopPropagation()}
       onSubmit={e => { e.preventDefault(); end([...new FormData(e.currentTarget).values()].map(x => String(x).trim())); }}>
       <h2 className="text-xl font-bold">{a.title}</h2>

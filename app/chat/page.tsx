@@ -8,9 +8,10 @@ import { useRouter } from "next/navigation";
 import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
 import { Help, PhoneCard } from "./Help";
+import { Once, covers } from "./Once";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { is_admin?: boolean; last_delivered_at?: string | null; conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
-type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
+type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; once?: boolean; cover?: string | null; opened_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
 type Friend = { user_id: string; friend_id: string; status: string; a: Profile; b: Profile };
 type Box = { id: string; body: string | null; at: string | null; unread: number };
 const urls = new Map<string, { url?: string; t: number }>();
@@ -250,6 +251,7 @@ export default function Chat() {
   function open(id: string) {
     if (!active) history.pushState(null, ""); setActive(id);
   }
+  const iBlocked = !!peer && pals.some(p => p.id === peer && p.status === "blocked");
   async function start(names: string[], title = "") {
     const { data, error } = await db.rpc("create_chat", { names, chat_title: title });
     if (error) return setErr(error.message);
@@ -265,10 +267,21 @@ export default function Chat() {
     room.current?.track({ name: myName, typing: !!v });
     timer.current = window.setTimeout(() => room.current?.track({ name: myName, typing: false }), 2500);
   }
+  const [once, setOnce] = useState(false), [cover, setCover] = useState("jamdani");
+  useEffect(() => setOnce(false), [active]);
   async function send() {
     if (busy || (!file && !text.trim())) return;
     setBusy(true); setErr("");
     let extra = {};
+    if (once && peer && !edit) {
+      if (file && !file.type.startsWith("image/")) { setBusy(false); return setErr("View once works with text and photos only"); }
+      const path = file ? `${active}/${crypto.randomUUID()}` : null;
+      const up = file ? await db.storage.from("once").upload(path!, file) : null;
+      const res = up?.error ? up : await db.rpc("send_once", { c: active, t: text.trim(), p: path, look: cover });
+      setBusy(false);
+      if (res.error) return setErr(res.error.message);
+      type(""); setFile(undefined); setReply(undefined); setOnce(false); return;
+    }
     if (file && !edit) {
       const path = `${active}/${crypto.randomUUID()}`;
       const up = await db.storage.from("media").upload(path, file);
@@ -496,7 +509,7 @@ export default function Chat() {
           <h3 className="group-title">Photos and files</h3>
           <Shared key={active} chat={active} zoom={setZoom} download={download} />
           {conv?.is_group ? <button className="logout" onClick={leave}>Exit group</button> : <>
-            {peer && <button className="logout" onClick={() => friend(others0[0].profiles.username, "block")}>Block</button>}
+            {peer && <button className="logout" onClick={() => friend(others0[0].profiles.username, iBlocked ? "remove" : "block")}>{iBlocked ? "Unblock" : "Block"}</button>}
             <button className="logout" onClick={() => wipe(active)}>Delete chat</button></>}
         </div>}
         {conv?.pinned && msgs.some(m => m.id === conv.pinned) && <div className="flex gap-2 mark px-4 py-2 text-sm"><span className="min-w-0 flex-1 truncate"><Icon n="pin" /> {msgs.find(m => m.id === conv.pinned)?.body || "Pinned file"}</span><button className="underline" onClick={() => rpc("pin", { c: active, m: null })}>Unpin</button></div>}
@@ -515,6 +528,7 @@ export default function Chat() {
               <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, () => { setReply(m); setEdit(undefined); }, () => { if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); })} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble ${m.file_type?.startsWith("image/") ? "photo" : ""} w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
                 {quoted && <p onClick={e => { e.stopPropagation(); document.getElementById("m" + quoted.id)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="cursor-pointer border-l-2 border-amber-300 pl-2 text-xs opacity-80">{quoted.body || quoted.file_name}</p>}
+                {m.once ? <Once id={m.id} cover={m.cover} own={own} opened={!!m.opened_at} /> : <>
                 {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} onClick={e => { e.stopPropagation(); setZoom(m.url!); }} className="max-h-80 cursor-zoom-in rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
                 {m.file_path && !/^(image|video|audio)\//.test(m.file_type ?? "") && (() => { const ext = m.file_name?.split(".").pop()?.slice(0, 4).toUpperCase() ?? "FILE", pdf = ext === "PDF";
                   return <div className="doc" onClick={e => e.stopPropagation()}>
@@ -524,6 +538,7 @@ export default function Chat() {
                     <button type="button" className="doc-save" aria-label={"Download " + m.file_name} onClick={() => download(m)}>⬇</button></div>; })()}
                 {m.body?.startsWith("📊 ") ? <div className="min-w-52 space-y-1">{m.body.split("\n").map((o, k) => { if (!k) return <b key={k}>{o}</b>; const n = m.votes.filter(v => v.option === k).length;
                   return <button key={k} onClick={e => { e.stopPropagation(); vote(m, k); }} className="relative block w-full overflow-hidden rounded-xl soft px-3 py-1 text-left"><i className="absolute inset-y-0 left-0 mark transition-all duration-700" style={{ width: `${n / Math.max(1, inChat(active).length) * 100}%` }} /><span className="relative flex justify-between gap-3">{o}<span>{n}</span></span></button>; })}</div> : <p className="whitespace-pre-wrap">{m.body}</p>}
+                </>}
                 <footer className={`text-right text-[11px] opacity-70 ${last || m.edited ? "" : "hidden"}`}>{clock(m.created_at)}{m.edited && " · Edited"}{own && (read ? " ✓✓ Read" : got ? " ✓✓ Delivered" : " ✓ Sent")}</footer>
               </article>
               {m.reactions.length > 0 && <p className={`text-sm ${own ? "text-right" : ""}`}>{m.reactions.map(r => r.emoji).join(" ")}</p>}
@@ -531,9 +546,9 @@ export default function Chat() {
                 {["❤️", "😂", "👍", "😮", "😢"].map(x => <button key={x} className="icon" onClick={() => react(m, x)}>{x}</button>)}
                 <hr className="line w-full" />
                 <button className="icon" aria-label="Reply" onClick={() => { setReply(m); setEdit(undefined); setSel(""); }}><Icon n="reply" /></button>
-                <button className="icon" aria-label="Forward" title="Forward" onClick={() => { setFwd(m); setSel(""); }}>↪</button>
+                {!m.once && <button className="icon" aria-label="Forward" title="Forward" onClick={() => { setFwd(m); setSel(""); }}>↪</button>}
                 <button className="icon" aria-label="Pin" onClick={() => { rpc("pin", { c: active, m: m.id }); setSel(""); }}><Icon n="pin" /></button>
-                {own && m.body && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}><Icon n="edit" /></button>}
+                {own && m.body && !m.once && <button className="icon" aria-label="Edit" onClick={() => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); setSel(""); }}><Icon n="edit" /></button>}
                 {own && <button className="icon !w-auto px-3" aria-label="Delete" onClick={() => remove(m.id)}>{sure === m.id ? "Tap to delete" : <Icon n="trash" />}</button>}</div></>}
             </div>; })}
           {typing && <p className="dots soft" aria-label="Typing"><i /><i /><i /></p>}
@@ -542,6 +557,10 @@ export default function Chat() {
         {(reply || edit) && <p className="truncate px-4 text-sm"><button className="underline" onClick={() => { setReply(undefined); setEdit(undefined); setText(""); }}>Cancel</button> {edit ? "Editing message" : `Replying to: ${reply!.body || reply!.file_name}`}</p>}
         {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
         {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
+        {peer && !edit && (text.trim() || file || once) && <div className="flex flex-wrap items-center gap-2 px-3 pb-1 text-sm">
+          <button type="button" className={once ? "btn" : "chip"} aria-pressed={once} onClick={() => setOnce(!once)}>👁 View once</button>
+          {once && Object.entries(covers).map(([k, [icon, name]]) => <button key={k} type="button" aria-label={name + " cover"} aria-pressed={cover === k} onClick={() => setCover(k)} className={`once-${k} h-9 w-9 rounded-full border-2 ${cover === k ? "border-white" : "border-transparent"}`}>{icon}</button>)}</div>}
+        {iBlocked ? <div className="line flex items-center justify-between gap-3 border-t p-3 text-sm"><span>You blocked this person.</span><button type="button" className="btn" onClick={() => friend(others0[0].profiles.username, "remove")}>Unblock</button></div> :
         <form onSubmit={e => { e.preventDefault(); setEmoji(false); send(); }} className="line flex items-end gap-1 border-t p-3">
           <button type="button" className="icon !hidden md:!grid" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Icon n="smile" /></button>
           <label className="icon" title="Take a photo">📷<input type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" disabled={busy || !!edit} onChange={e => { setFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
@@ -552,9 +571,9 @@ export default function Chat() {
             onPaste={e => { const f = e.clipboardData.files[0]; if (f && !edit) { e.preventDefault(); setFile(f); } }}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } }} />
           <button onPointerDown={e => e.preventDefault()} className="btn !px-3" aria-label={edit ? "Save" : "Send"} disabled={busy}>{busy ? "…" : edit ? "Save" : <Icon n="send" />}</button>
-        </form></>}
+        </form>}</>}
     </section>
-    {editing && profile && <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setEditing(false)}>
+    {editing && profile && <div className="overlay fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setEditing(false)}>
       <form onSubmit={saveProfile} onClick={e => e.stopPropagation()} className="sheet panel line scroll max-h-full w-full max-w-sm space-y-4 overflow-y-auto rounded-3xl border p-6">
         <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Edit profile</h2><button type="button" className="icon" aria-label="Close" onClick={() => setEditing(false)}>✕</button></div>
         <label className="flex cursor-pointer flex-col items-center gap-2"><span className="big">{shot ? <img src={shot} alt="" className="h-24 w-24 rounded-full object-cover" /> : <Av n={profile.display_name || myName} src={profile.avatar} />}</span><span className="accent text-sm font-semibold">Change photo (up to 15 MB)</span>
@@ -563,7 +582,7 @@ export default function Chat() {
         <label className="block text-sm">Status<input name="status" className="field mt-1" maxLength={100} defaultValue={profile.status ?? ""} placeholder="What’s on your mind?" /></label>
         {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
         <button className="btn w-full">Save profile</button></form></div>}
-    {person && <div className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setViewing("")}>
+    {person && <div className="overlay fixed inset-0 z-40 grid place-items-center bg-black/60 p-4" onClick={() => setViewing("")}>
       <div role="dialog" aria-label={shownName(person)} onClick={e => e.stopPropagation()} className="sheet panel line scroll max-h-full w-full max-w-sm space-y-3 overflow-y-auto rounded-3xl border p-5">
         <div className="flex justify-end"><button className="icon" aria-label="Close" onClick={() => setViewing("")}>✕</button></div>
         <div className="hero"><span className="big"><Av n={person.name} src={person.p.avatar} /></span><b className="text-xl">{shownName(person)}</b><small className="accent">@{person.name}</small>
