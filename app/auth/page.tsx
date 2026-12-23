@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { db } from "../lib";
 import { keepPhoto } from "../photo";
@@ -12,6 +13,7 @@ const text: Record<Mode, [string, string, string]> = {
 };
 
 export default function Auth() {
+  const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin"), [busy, setBusy] = useState(false), [show, setShow] = useState(false), [caps, setCaps] = useState(false);
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [name, setName] = useState("");
   const [free, setFree] = useState<boolean>(), [note, setNote] = useState<{ ok: boolean; t: string }>(), [resend, setResend] = useState(false);
@@ -24,7 +26,8 @@ export default function Auth() {
   useEffect(() => {
     const m = new URLSearchParams(location.search).get("mode") as Mode | null;
     if (m && m in text) setMode(m);
-    if (m !== "reset") db.auth.getSession().then(({ data }) => { if (data.session) location.href = "/Alap/chat/"; });
+    if (m !== "reset") db.auth.getSession().then(({ data }) => { if (data.session) router.replace("/chat"); });
+    router.prefetch("/chat");
   }, []);
   const valid = /^[a-z0-9_]{3,20}$/.test(name);
   useEffect(() => {
@@ -54,7 +57,7 @@ export default function Auth() {
         if (/not confirmed/i.test(m)) setResend(true);
         setNote({ ok: false, t: /invalid login/i.test(m) ? "Wrong email or password." : m });
       } else if (mode === "forgot") setNote({ ok: true, t: "If that email has an account, a reset link is on its way." });
-      else if ((await db.auth.getSession()).data.session) location.href = "/Alap/chat/";
+      else if ((await db.auth.getSession()).data.session) return router.replace("/chat");
       else { setResend(true); setNote({ ok: true, t: `Check ${email} for a confirmation link.` }); }
     } catch { setNote({ ok: false, t: "Couldn’t connect. Check your internet and try again." }); }
     setBusy(false);
@@ -96,7 +99,7 @@ export default function Auth() {
             {fresh && password && <><div className="mt-2 flex gap-1">{[1, 2, 3, 4].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= score ? ["bg-rose-400", "bg-amber-300", "bg-lime-300", "bg-teal-300"][score - 1] : "soft"}`} />)}</div>
               <p className="muted mt-1">{password.length < 8 ? `${8 - password.length} more characters needed` : ["", "Fair", "Good", "Strong", "Very strong"][score]}</p></>}</div>}
           {mode === "signin" && <button type="button" onClick={() => go("forgot")} className="accent block text-sm underline">Forgot password?</button>}
-          <button className="btn w-full py-3" disabled={busy}>{busy ? "Please wait…" : text[mode][2]}</button>
+          <button className="btn w-full py-3" disabled={busy}>{busy ? <><i className="spin" /> Please wait…</> : text[mode][2]}</button>
           {note && <p role="alert" className={`soft rounded-2xl p-3 text-sm ${note.ok ? "text-teal-300" : "text-rose-300"}`}>{note.t}</p>}
           {resend && <button type="button" onClick={again} className="accent text-sm underline">Resend confirmation email</button>}
           {(mode === "forgot" || mode === "reset") && <button type="button" onClick={() => go("signin")} className="block text-sm underline">Back to sign in</button>}

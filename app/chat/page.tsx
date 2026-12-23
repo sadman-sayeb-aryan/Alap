@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
 import Call from "./Call";
+import { useRouter } from "next/navigation";
 import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
@@ -35,6 +36,8 @@ const Icon = ({ n }: { n: keyof typeof paths }) => <svg aria-hidden viewBox="0 0
 const when = (d: string) => { const x = new Date(d), days = Math.round((+new Date(new Date().toDateString()) - +new Date(x.toDateString())) / 864e5); return !days ? clock(d) : days === 1 ? "Yesterday" : x.toLocaleDateString([], { day: "numeric", month: "short" }); };
 
 export default function Chat() {
+  const router = useRouter(), [leaving, setLeaving] = useState(false);
+  const [push, setPush] = useState(false), [pushBusy, setPushBusy] = useState(false), [pushNote, setPushNote] = useState("");
   const [menu, setMenu] = useState(false), [unreadOnly, setUnreadOnly] = useState(false), [emoji, setEmoji] = useState(false), [zoom, setZoom] = useState("");
   const [me, setMe] = useState(""), [myName, setName] = useState("");
   const [members, setMembers] = useState<Member[]>([]), [box, setBox] = useState<Box[]>([]), [friends, setFriends] = useState<Friend[]>([]);
@@ -252,19 +255,43 @@ export default function Chat() {
     if (photo.size && profile?.avatar) await db.storage.from("avatars").remove([profile.avatar]);
     setProfile({ username: myName, ...next }); setEditing(false); load();
   }
-  async function notify() {
-    try {
-      if (await Notification.requestPermission() !== "granted") return setErr("Allow notifications in your browser settings");
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY });
-      const { error } = await db.rpc("save_push", { s: sub.toJSON() });
-      setErr(error ? error.message : "Notifications are on for this device");
-    } catch { setErr("This browser can’t set up notifications. On iPhone, add Alap to your Home Screen first."); }
+  const subscription = async () => (await navigator.serviceWorker?.getRegistration("/Alap/"))?.pushManager?.getSubscription();
+  async function dropPush() {
+    const sub = await subscription();
+    if (!sub) return;
+    // stop this device first, so it goes quiet even if the server call is slow
+    await sub.unsubscribe();
+    const { error } = await db.rpc("drop_push", { e: sub.endpoint });
+    if (error) throw error;
   }
+  async function toggleNotify() {
+    if (pushBusy) return;
+    setPushBusy(true); setPushNote("");
+    try {
+      if (push) { await dropPush(); setPush(false); }
+      else if (await Notification.requestPermission() !== "granted") setPushNote("Notifications are blocked. Allow them in your browser settings.");
+      else {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY });
+        const { error } = await db.rpc("save_push", { s: sub.toJSON() });
+        if (error) { await sub.unsubscribe(); setPushNote(error.message); } else setPush(true);
+      }
+    } catch { setPush(!!await subscription().catch(() => null)); setPushNote("Couldn’t change notifications. On iPhone, add Alap to your Home Screen first."); }
+    setPushBusy(false);
+  }
+  useEffect(() => {
+    if (!editing) return;
+    setPushNote("");
+    subscription().then(s => setPush(!!s && Notification.permission === "granted")).catch(() => setPush(false));
+  }, [editing]);
   async function logout() {
-    const sub = await (await navigator.serviceWorker?.getRegistration("/Alap/"))?.pushManager.getSubscription();
-    if (sub) { await db.rpc("drop_push", { e: sub.endpoint }); await sub.unsubscribe(); }
-    await db.auth.signOut(); location.href = "/Alap/";
+    if (leaving) return;
+    setLeaving(true);
+    // never let a slow network hold up logging out
+    await Promise.race([dropPush().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
+    await db.auth.signOut({ scope: "local" }).catch(() => {});
+    urls.clear();
+    router.replace("/auth");
   }
   async function download(m: Msg) {
     const { data, error } = await db.storage.from("media").download(m.file_path!);
@@ -340,7 +367,7 @@ export default function Chat() {
     </aside>
     <section onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (active) setFile(e.dataTransfer.files[0]); }} className={`glass relative min-w-0 flex-1 flex-col overflow-hidden md:flex ${active ? "flex" : "hidden"}`}>
       {!active ? <div className="rise m-auto px-6 text-center"><p className="float accent text-7xl font-extrabold">আলাপ</p><p className="muted mt-4">Pick a conversation, or start a new one.</p><button className="btn mt-6" onClick={() => { setTab("chats"); setMenu(true); }}>Start a conversation</button></div> : <>
-        <header className="flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}><Icon n="back" /></button><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} />
+        <header key={active} className="slide flex items-center gap-3 border-b line soft p-3"><button className="icon md:hidden" aria-label="Back" onClick={() => history.back()}><Icon n="back" /></button><Av n={label(active)} src={pic(active)} on={online.some(o => o.id !== me)} />
           <div className="min-w-0 flex-1 cursor-pointer" role="button" tabIndex={0} aria-expanded={info} onClick={() => setInfo(!info)} onKeyDown={e => e.key === "Enter" && setInfo(!info)}><b className="block truncate">{label(active)}</b>{peer && <span className="muted block truncate text-xs">@{others0[0].profiles.username}</span>}<p className="text-xs accent">{typing ? <span className="animate-pulse">{typing} typing…</span> : online.some(o => o.id !== me) ? "Here now" : !lastSeen ? "" : Date.now() - +new Date(lastSeen) < 120000 ? "Online" : `Last seen ${new Date(lastSeen).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}</p></div>
           {peer && <button className="icon" aria-label="Voice call" title="Voice call" onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: peer, name: label(active) } }))}><Icon n="phone" /></button>}<button className="icon" aria-label="Search messages" onClick={() => setFind(find === undefined ? "" : undefined)}><Icon n="search" /></button><button className="icon" aria-label="Chat details" onClick={() => setInfo(!info)}><Icon n="info" /></button><button className="icon !hidden md:!grid" aria-label="Leave chat" title="Leave chat" onClick={leave}><Icon n="exit" /></button></header>
         {info && <div className="pop max-h-[65%] space-y-2 overflow-y-auto border-b line soft p-3 text-sm">
@@ -412,8 +439,9 @@ export default function Chat() {
         {err && <p role="alert" className="text-sm text-rose-300">{err}</p>}
         <button className="btn w-full">Save profile</button>
         <div className="flex items-center justify-between text-sm">Theme<span className="flex gap-2">{themes.map((t, i) => <button key={t} type="button" aria-label={["Teal", "Amber", "Blue"][i] + " theme"} className={`h-8 w-8 rounded-full border-2 border-white/40 transition hover:scale-110 ${["bg-teal-500", "bg-amber-500", "bg-sky-500"][i]}`} onClick={() => { document.body.dataset.theme = t; localStorage.setItem("theme", t); }} />)}</span></div>
-        <button type="button" className="row soft w-full rounded-2xl p-3 text-sm" onClick={notify}>Turn on notifications</button>
-        <button type="button" className="w-full text-sm text-rose-300" onClick={logout}>Log out</button></form></div>}
+        <button type="button" role="switch" aria-checked={push} disabled={pushBusy} onClick={toggleNotify} className="soft flex w-full items-center justify-between rounded-2xl p-3 text-sm disabled:opacity-60"><span>🔔 Notifications <small className="muted">{pushBusy ? "Saving…" : push ? "On" : "Off"}</small></span><span aria-hidden className="switch" /></button>
+        {pushNote && <p role="alert" className="text-sm text-rose-300">{pushNote}</p>}
+        <button type="button" className="logout" disabled={leaving} onClick={logout}>{leaving ? <><i className="spin" /> Logging out…</> : <><Icon n="exit" /> Log out</>}</button></form></div>}
     {zoom && <button className="btn fixed bottom-6 left-1/2 z-[55] -translate-x-1/2" onClick={() => { const m = msgs.find(x => x.url === zoom); if (m) download(m); else window.open(zoom, "_blank"); }}>Save photo</button>}
     {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
     <Dialog />
