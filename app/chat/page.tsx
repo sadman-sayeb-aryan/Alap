@@ -7,6 +7,7 @@ import { applyLook, ThemePicker } from "../look";
 import { useRouter } from "next/navigation";
 import { usePhoto } from "../photo";
 import { ask, Dialog, Voice, gestures, Swipe, Shared } from "./Extras";
+import { Help, PhoneCard } from "./Help";
 type Profile = { username: string; display_name: string | null; status: string | null; avatar: string | null };
 type Member = { conversation_id: string; user_id: string; last_read_at: string; profiles: Profile; conversations: { title: string | null; is_group: boolean; pinned: string | null } };
 type Msg = { id: string; sender_id: string; body: string | null; file_path: string | null; file_name: string | null; file_type: string | null; reply_to: string | null; edited: boolean; created_at: string; expires_at?: string | null; url?: string; reactions: { user_id: string; emoji: string }[]; votes: { user_id: string; option: number }[] };
@@ -217,6 +218,14 @@ export default function Chat() {
     await load(); setViewing("");
     dispatchEvent(new CustomEvent("alap-call", { detail: { id: p.id, name: p.p.display_name || p.name } }));
   }
+  async function addFriend(v: string) {
+    if (!/^(\+|0)[\d\s()-]{8,}$/.test(v)) return friend(v, "add");
+    const { data, error } = await db.rpc("find_phone", { p: v });
+    if (error) return setErr(error.message);
+    const found = data?.[0];
+    if (!found) return setErr("No one has added that number yet.");
+    if (await ask({ title: `Add ${found.display_name || found.name} (@${found.name}) as a friend?`, ok: "Add" })) friend(found.name, "add");
+  }
   async function unfriend(name: string) {
     if (await ask({ title: `Remove ${name}?`, ok: "Remove" })) { await friend(name, "remove"); setViewing(""); }
   }
@@ -395,7 +404,7 @@ export default function Chat() {
             <button className="icon" aria-label={"Call " + c.name} onClick={() => dispatchEvent(new CustomEvent("alap-call", { detail: { id: c.peer, name: c.name } }))}><Icon n="phone" /></button></div>); })()}</div>
       : tab === "friends" ? <>
         {adding && <div className="pop soft space-y-2 rounded-2xl p-3">
-          <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; friend(String(new FormData(f).get("n")).trim(), "add"); f.reset(); }}><input name="n" autoFocus className="field min-w-0" placeholder="Username" aria-label="Friend’s username" autoCapitalize="none" required /><button className="btn">Add</button></form>
+          <form className="flex gap-2" onSubmit={e => { e.preventDefault(); const f = e.currentTarget; addFriend(String(new FormData(f).get("n")).trim()); f.reset(); }}><input name="n" autoFocus className="field min-w-0" placeholder="Username or phone" aria-label="Friend’s username or phone number" autoCapitalize="none" required /><button className="btn">Add</button></form>
           <button className="accent w-full text-sm font-semibold" onClick={invite}>Share my invite link</button></div>}
         <div className="scroll flex-1 space-y-2 overflow-y-auto">
           {!pals.length && <p className="muted py-8 text-center">No friends yet. Press + to add one.</p>}
@@ -416,6 +425,7 @@ export default function Chat() {
           <b className="text-xl">{profile?.display_name || myName}</b><small className="accent font-semibold">@{myName}</small>
           {profile?.status && <p className="muted text-sm">{profile.status}</p>}
           <span className="mt-2 flex gap-2 text-sm"><button className="btn" disabled={!profile} onClick={() => setEditing(true)}>Edit profile</button><button className="chip" onClick={invite}>Share link</button></span></div>
+        <PhoneCard me={me} />
         <h3 className="group-title">Appearance</h3>
         <ThemePicker />
         <h3 className="group-title">Notifications</h3>
@@ -423,6 +433,7 @@ export default function Chat() {
         {pushNote && <p role="alert" className="text-sm text-rose-300">{pushNote}</p>}
         <h3 className="group-title">Privacy</h3>
         <button className="card w-full justify-between text-sm" onClick={() => { setTab("friends"); setQ(""); }}>Blocked people <span className="muted">{pals.filter(p => p.status === "blocked").length} ›</span></button>
+        <Help />
         <h3 className="group-title">Account</h3>
         <button className="card w-full justify-between text-sm" onClick={() => { location.href = "/Alap/auth/?mode=reset"; }}>Change password <span className="muted">›</span></button>
         <button type="button" className="logout" disabled={leaving} onClick={logout}>{leaving ? <><i className="spin" /> Logging out…</> : <><Icon n="exit" /> Log out</>}</button>
@@ -452,7 +463,7 @@ export default function Chat() {
           <div className="hero"><span className="big"><Av n={label(active)} src={pic(active)} /></span><b className="text-xl">{label(active)}</b>{peer && <small className="accent">@{others0[0]?.profiles.username}</small>}{peer && others0[0]?.profiles.status && <p className="muted text-sm">{others0[0].profiles.status}</p>}</div>
           {err && <button role="alert" className="text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
           <h3 className="group-title">Nickname (only you see it)</h3>
-          <form key={active + (prefs[active]?.nickname ?? "")} className="flex gap-2" onSubmit={e => { e.preventDefault(); setPref(active, { nickname: String(new FormData(e.currentTarget).get("nick")).trim() || null }); }}><input name="nick" maxLength={40} className="field min-w-0" placeholder="Add a nickname" aria-label="Nickname" defaultValue={prefs[active]?.nickname ?? ""} /><button className="btn">Save</button></form>
+          <form key={"nick:" + active + (prefs[active]?.nickname ?? "")} className="flex gap-2" onSubmit={e => { e.preventDefault(); setPref(active, { nickname: String(new FormData(e.currentTarget).get("nick")).trim() || null }); }}><input name="nick" autoComplete="off" maxLength={40} className="field min-w-0" placeholder="Add a nickname" aria-label="Nickname" defaultValue={prefs[active]?.nickname ?? ""} /><button className="btn">Save</button></form>
           <h3 className="group-title">Disappearing messages</h3>
           <div className="card flex-wrap">{([[0, "Off"], [3600, "1 hour"], [86400, "1 day"], [604800, "7 days"]] as const).map(([n, t]) => <button key={n} className={`chip ${vanish === n ? "mine" : ""}`} aria-pressed={vanish === n} onClick={() => disappear(n)}>{t}</button>)}
             <small className="muted w-full">New messages disappear for everyone after this time.</small></div>
