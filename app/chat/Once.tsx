@@ -1,10 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-// @ts-ignore: no type package installed for react-dom
-import { createPortal } from "react-dom";
 import { db } from "../lib";
 
-export const covers: Record<string, [string, string]> = { jamdani: ["🪷", "Jamdani"], night: ["🌙", "Night"], love: ["💌", "Love letter"], gift: ["🎁", "Surprise"] };
+export const covers: Record<string, [string, string]> = { jamdani: ["🪷", "Jamdani"], night: ["🌙", "Night"], love: ["💌", "Love letter"], gift: ["🎁", "Surprise"], secret: ["🤫", "Top secret"], vault: ["🔒", "Locked vault"] };
 const SECONDS = 4;
 
 export function Once({ id, cover, own, opened }: { id: string; cover?: string | null; own: boolean; opened: boolean }) {
@@ -28,17 +26,15 @@ export function Once({ id, cover, own, opened }: { id: string; cover?: string | 
     const t = ready ? window.setTimeout(close, SECONDS * 1000) : 0;
     return () => { clearTimeout(t); document.removeEventListener("visibilitychange", hide); };
   }, [shown, ready]);
+  if (shown) return <div className={`once-open once-${cover}`} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
+    {shown.url && <img src={shown.url} alt="Photo" draggable={false} onLoad={() => setReady(true)} />}
+    {shown.body && <p>{shown.body}</p>}
+    {ready && <i className="once-bar" style={{ animationDuration: SECONDS + "s" }} />}
+  </div>;
   return <>
     <button type="button" disabled={own || gone} onClick={open} className={`once once-${cover} ${gone ? "used" : ""}`}>
       <span aria-hidden>{gone ? "✓" : icon}</span>{gone ? "Opened" : own ? "Sent" : "Tap to open"}
     </button>
     {err && <small role="alert" className="block">{err}</small>}
-    {shown && createPortal(<div role="dialog" aria-label="Hidden message" className={`once-view once-${cover}`} onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}>
-      <div className="once-card">
-        {shown.url && <img src={shown.url} alt="Photo" draggable={false} onLoad={() => setReady(true)} />}
-        {shown.body && <p>{shown.body}</p>}
-        {ready && <i className="once-bar" style={{ animationDuration: SECONDS + "s" }} />}
-      </div>
-    </div>, document.body)}
   </>;
 }
