@@ -5,8 +5,16 @@ export default function Mobile() {
   const [prompt, setPrompt] = useState<any>(), [ios, setIos] = useState(false);
   useEffect(() => {
     const vv = window.visualViewport;
-    // keep the screen above the on-screen keyboard
-    const fit = () => { if (!vv || vv.scale > 1.01) return; document.documentElement.style.setProperty("--app-h", vv.height + "px"); if (document.querySelector("main.app")) scrollTo(0, 0); document.documentElement.style.setProperty("--app-top", vv.offsetTop + "px"); };
+    // keep the screen above the on-screen keyboard. With no keyboard the CSS fills the whole screen,
+    // because some phones report a visible height that is shorter than the screen
+    const fit = () => {
+      if (!vv || vv.scale > 1.01) return;
+      const root = document.documentElement, keyboard = window.innerHeight - vv.height > 150;
+      root.classList.toggle("typing", keyboard);
+      if (keyboard) { root.style.setProperty("--app-h", vv.height + "px"); root.style.setProperty("--app-top", vv.offsetTop + "px"); }
+      else { root.style.removeProperty("--app-h"); root.style.removeProperty("--app-top"); }
+      if (document.querySelector("main.app")) scrollTo(0, 0);
+    };
     fit(); vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
     const installed = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone;
     const later = localStorage.getItem("no-install");
