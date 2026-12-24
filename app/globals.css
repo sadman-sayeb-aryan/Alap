@@ -294,9 +294,6 @@ body[data-wall=dots] [aria-live="polite"].flex-1{background-image:radial-gradien
 .app .details{padding-top:calc(env(safe-area-inset-top,0px) + 1rem);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 1rem)}
 html.typing .app section>form{padding-bottom:.75rem}
 html.typing .app aside nav{padding-bottom:.5rem}
-/* an installed iPhone app: 100vh is the whole screen, while 100dvh can stop short of the bottom */
-@supports (-webkit-touch-callout:none){@media (display-mode:standalone){
-  body:has(main.app){bottom:auto;height:100vh}
-  .app{height:var(--app-h,100vh)}
-  .overlay{height:var(--app-h,100vh)!important}
-}}
+/* take the height of the real window, never a viewport unit: on iPhone those can run past the bottom of the screen */
+.app{height:var(--app-h,100%)}
+.overlay,.focus{height:var(--app-h,100%)!important}
