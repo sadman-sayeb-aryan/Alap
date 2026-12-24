@@ -2,6 +2,7 @@
 // Sends a file straight from one phone to the other. It is never uploaded or stored, and its bytes are not changed.
 import { useEffect, useRef, useState } from "react";
 import { db } from "../lib";
+import { VideoTile } from "./Media";
 
 type Meta = { name: string; size: number; type: string };
 type Sig = { kind: "ask" | "ok" | "offer" | "answer" | "no"; job: string; from: string; sdp?: string; why?: string; meta?: Meta };
@@ -52,13 +53,13 @@ export function Direct({ fileType, name }: { fileType: string; name: string }) {
     load(); addEventListener("alap-kept", kept);
     return () => { alive = false; removeEventListener("alap-kept", kept); if (made) URL.revokeObjectURL(made); };
   }, [id]);
-  return <div className="space-y-1">
-    {url && type.startsWith("video/") ? <video src={url} controls playsInline preload="metadata" className="max-h-72 max-w-full rounded-2xl" />
-      : url && type.startsWith("image/") ? <img src={url} alt={name} draggable={false} className="max-h-80 rounded-2xl" />
-      : url && type.startsWith("audio/") ? <audio src={url} controls className="max-w-full" /> : null}
-    <small className="block break-all">⚡ {name} · {size(Number(bytes))}
-      {url ? <> · <a href={url} download={name} className="underline" onClick={e => e.stopPropagation()}>Save</a></> : looked && <span className="block">Sent directly. It isn’t saved on this device.</span>}</small>
-  </div>;
+  if (url && type.startsWith("video/")) return <VideoTile url={url} name={name} />;
+  if (url && type.startsWith("image/")) return <img src={url} alt={name} data-zoom={url} data-kind="image" data-name={name} draggable={false} className="max-h-80 cursor-zoom-in rounded-2xl" />;
+  if (url && type.startsWith("audio/")) return <audio src={url} controls className="max-w-full" />;
+  if (/^(video|image)\//.test(type)) return <div className="video-tile missing">{looked ? "Not on this device" : "…"}</div>;
+  return <div className="doc" onClick={e => e.stopPropagation()}>
+    <span className="min-w-0 flex-1 text-left"><b className="doc-name">{name}</b><small className="opacity-70">{size(Number(bytes))}{looked && !url && " · Not on this device"}</small></span>
+    {url && <a className="doc-save" aria-label={"Download " + name} href={url} download={name}>⬇</a>}</div>;
 }
 
 export default function Beam({ me }: { me: string }) {

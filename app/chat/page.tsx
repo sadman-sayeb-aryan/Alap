@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
 import Call from "./Call";
+import { VideoTile, MediaView, type Viewed } from "./Media";
 import Beam, { Direct, forgetDirect, forgetAllDirect } from "./Beam";
 import { PasskeyCard } from "./Passkeys";
 import { applyLook, ThemePicker } from "../look";
@@ -20,6 +21,7 @@ type Friend = { user_id: string; friend_id: string; status: string; a: Profile; 
 type Box = { id: string; body: string | null; at: string | null; unread: number };
 const urls = new Map<string, { url?: string; t: number }>();
 const recent = new Map<string, Msg[]>(); // messages of chats already opened, kept while the app is running
+const listText = (m: { body?: string | null; file_name?: string | null; sender_id: string }, me: string) => m.body ?? (m.file_name ? m.sender_id === me ? "You sent a message" : "Sent you a message" : null);
 const clock = (d: string) => new Date(d).toLocaleTimeString([], { timeStyle: "short" });
 const Av = ({ n, on, src }: { n: string; on?: boolean; src?: string | null }) => <span aria-hidden className="avatar">{src ? <img src={db.storage.from("avatars").getPublicUrl(src).data.publicUrl} alt="" className="absolute inset-0 h-full w-full rounded-[inherit] object-cover" /> : n[0]?.toUpperCase()}{on && <i className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-neutral-900 bg-green-400" />}</span>;
 const sign = async (m: Msg) => {
@@ -46,6 +48,7 @@ export default function Chat() {
   const router = useRouter(), [leaving, setLeaving] = useState(false);
   const [push, setPush] = useState(false), [pushBusy, setPushBusy] = useState(false), [pushNote, setPushNote] = useState("");
   const [menu, setMenu] = useState(false), [unreadOnly, setUnreadOnly] = useState(false), [emoji, setEmoji] = useState(false), [zoom, setZoom] = useState("");
+  const [viewed, setViewed] = useState<Viewed>();
   const [me, setMe] = useState(""), [myName, setName] = useState("");
   const [members, setMembers] = useState<Member[]>([]), [box, setBox] = useState<Box[]>([]), [friends, setFriends] = useState<Friend[]>([]);
   const [active, setActive] = useState(""), [msgs, setMsgs] = useState<Msg[]>([]), [tab, setTab] = useState<"chats" | "calls" | "friends" | "profile">("chats");
@@ -67,7 +70,12 @@ export default function Chat() {
       db.rpc("inbox"),
       db.from("friends").select("user_id,friend_id,status,a:profiles!friends_user_id_fkey(username,display_name,status,avatar),b:profiles!friends_friend_id_fkey(username,display_name,status,avatar)")]);
     const e = m.error || i.error || f.error; if (e) return setErr(e.message);
-    setMembers(m.data as unknown as Member[]); setBox(i.data as Box[]); setFriends(f.data as unknown as Friend[]); db.rpc("delivered").then(() => {}); setReady(true);
+    setMembers(m.data as unknown as Member[]); // the newest photos, videos and files, so the list can say "Sent you a message" for them
+    const [files, who] = await Promise.all([db.from("messages").select("conversation_id,sender_id,created_at,file_name,body").is("body", null).not("file_name", "is", null).order("created_at", { ascending: false }).limit(200), db.auth.getSession()]);
+    setBox((i.data as Box[]).map(b => {
+      const f = files.data?.find(x => x.conversation_id === b.id && !x.body && x.file_name && Date.parse(x.created_at) === Date.parse(b.at!));
+      return f ? { ...b, body: listText(f, who.data.session?.user.id ?? "") } : b;
+    })); setFriends(f.data as unknown as Friend[]); db.rpc("delivered").then(() => {}); setReady(true);
   }, []);
   const [loaded, setLoaded] = useState("");
   const loadMsgs = useCallback(async (id: string) => {
@@ -155,8 +163,8 @@ export default function Chat() {
         if (row.conversation_id === current.current) upsert(m);
       }
       if (!boxRef.current.some(b => b.id === row.conversation_id)) return void load();
-      setBox(x => x.map(b => b.id !== row.conversation_id ? b : type === "INSERT" ? { ...b, body: row.body ?? row.file_name, at: row.created_at, unread: b.unread + (row.sender_id !== me && (current.current !== b.id || document.hidden) ? 1 : 0) }
-        : b.at === row.created_at ? { ...b, body: row.body ?? row.file_name } : b));
+      setBox(x => x.map(b => b.id !== row.conversation_id ? b : type === "INSERT" ? { ...b, body: listText(row, me), at: row.created_at, unread: b.unread + (row.sender_id !== me && (current.current !== b.id || document.hidden) ? 1 : 0) }
+        : b.at === row.created_at ? { ...b, body: listText(row, me) } : b));
     });
     on("reactions", (type, row) => { if (type === "INSERT" && row.user_id !== me && !document.hidden) floatEmoji(row.message_id, row.emoji); patch(row.message_id, m => ({ ...m, reactions: [...m.reactions.filter(x => x.user_id !== row.user_id), ...(type === "DELETE" ? [] : [row])] })); });
     on("votes", (type, row) => patch(row.message_id, m => ({ ...m, votes: [...m.votes.filter(x => x.user_id !== row.user_id), ...(type === "DELETE" ? [] : [row])] })));
@@ -175,7 +183,7 @@ export default function Chat() {
   }, [me, load, loadMsgs]);
   useEffect(() => {
     current.current = active; bottom.current = true; seen.current = ""; limit.current = 100; setInfo(false); setEmoji(false); rec.current?.stop();
-    setMsgs((recent.get(active) ?? []).filter(m => !m.expires_at || +new Date(m.expires_at) > Date.now())); setLoaded(""); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false); setOnce(false);
+    setMsgs((recent.get(active) ?? []).filter(m => !m.expires_at || +new Date(m.expires_at) > Date.now())); setLoaded(""); setReply(undefined); setEdit(undefined); setText(""); setFile(undefined); setFind(undefined); setFresh(false); setOnce(false); setViewed(undefined);
     if (!me || !active) return;
     loadMsgs(active);
     const ch = db.channel("room:" + active, { config: { private: true, presence: { key: me } } });
@@ -563,7 +571,7 @@ export default function Chat() {
         {conv?.pinned && msgs.some(m => m.id === conv.pinned) && <div className="flex gap-2 mark px-4 py-2 text-sm"><span className="min-w-0 flex-1 truncate"><Icon n="pin" /> {msgs.find(m => m.id === conv.pinned)?.body || "Pinned file"}</span><button className="underline" onClick={() => rpc("pin", { c: active, m: null })}>Unpin</button></div>}
         {find !== undefined && <input autoFocus className="field" placeholder="Search recent messages" aria-label="Search messages" value={find} onChange={e => setFind(e.target.value)} />}
         {err && <button role="alert" className="p-2 text-rose-300" onClick={() => setErr("")}>{err} ✕</button>}
-        <div ref={list} onLoadCapture={stick} aria-live="polite" style={lookStyle} className="flex-1 overflow-y-auto p-3 md:px-8" onScroll={e => { const x = e.currentTarget; bottom.current = x.scrollHeight - x.scrollTop - x.clientHeight < 80; if (bottom.current) setFresh(false); }}>
+        <div ref={list} onLoadCapture={stick} onLoadedMetadataCapture={stick} aria-live="polite" style={lookStyle} className="flex-1 overflow-y-auto p-3 md:px-8" onScroll={e => { const x = e.currentTarget; bottom.current = x.scrollHeight - x.scrollTop - x.clientHeight < 80; if (bottom.current) setFresh(false); }}>
           {msgs.length >= limit.current && <button className="mx-auto block underline" onClick={() => { limit.current += 100; loadMsgs(active); }}>Load earlier messages</button>}
           {!msgs.length && (loaded === active ? <p className="text-center muted">No messages yet. Say hello.</p>
             : !err && <div role="status" aria-label="Loading messages" className="skeleton">{[55, 40, 65, 35, 50, 45].map((w, i) => <i key={i} className={i % 3 === 2 ? "right" : ""} style={{ width: w + "%" }} />)}</div>)}
@@ -577,10 +585,10 @@ export default function Chat() {
               {quoted && <button type="button" onClick={() => jump(quoted.id)} className={`quote ${own ? "right" : ""}`}>
                 <small>↩ {own ? "You" : nameOf(m.sender_id)} replied to {quoted.sender_id === m.sender_id ? (own ? "yourself" : "themselves") : quoted.sender_id === me ? "you" : nameOf(quoted.sender_id)}</small>
                 {quoted.url && quoted.file_type?.startsWith("image/") ? <img src={quoted.url} alt={quoted.file_name ?? "Photo"} /> : <span><span className="line-clamp-3">{quoted.body || quoted.file_name}</span></span>}</button>}
-              <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, (x, y) => { burstHeart(x, y); if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); }, setZoom)} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble ${m.once ? "once-msg" : ""} ${m.file_type?.startsWith("image/") ? "photo" : ""} w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
+              <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, (x, y) => { burstHeart(x, y); if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); }, el => { const { zoom: url, kind, name } = el.dataset; if (kind) setViewed({ url: url!, kind, name: name! }); else setZoom(url!); })} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble ${m.once ? "once-msg" : ""} ${/^(beam:[^:]*:[^:]*:)?(image|video)\//.test(m.file_type ?? "") ? m.body ? "photo" : "photo bare" : ""} w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
                 {m.file_type?.startsWith("beam:") && <Direct fileType={m.file_type} name={m.file_name ?? "file"} />}
-                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} data-zoom={m.url} draggable={false} className="max-h-80 cursor-zoom-in rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls playsInline preload="metadata" className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
+                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} data-zoom={m.url} draggable={false} className="max-h-80 cursor-zoom-in rounded-2xl" /> : m.file_type?.startsWith("video/") ? <VideoTile url={m.url} name={m.file_name ?? "video"} /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
                 {m.file_path && !/^(image|video|audio)\//.test(m.file_type ?? "") && (() => { const ext = m.file_name?.split(".").pop()?.slice(0, 4).toUpperCase() ?? "FILE", pdf = ext === "PDF";
                   return <div className="doc" onClick={e => e.stopPropagation()}>
                     <a className="flex min-w-0 flex-1 items-center gap-3" href={m.url} target="_blank" rel="noreferrer">
@@ -637,6 +645,7 @@ export default function Chat() {
         {direct && <div className="text-sm"><Shared key={direct} chat={direct} zoom={setZoom} download={download} /></div>}
         <div className="flex justify-center gap-2 text-sm"><button className="chip" onClick={() => unfriend(person.name)}>Remove friend</button><button className="chip text-rose-300" onClick={async () => { await friend(person.name, "block"); }}>Block</button></div>
       </div></div>}
+    {viewed && <MediaView {...viewed} close={() => setViewed(undefined)} />}
     {zoom && <button className="btn fixed bottom-6 left-1/2 z-[55] -translate-x-1/2" onClick={() => { const m = msgs.find(x => x.url === zoom); if (m) download(m); else window.open(zoom, "_blank"); }}>Save photo</button>}
     {zoom && <button aria-label="Close photo" className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/90 p-4" onClick={() => setZoom("")}><img src={zoom} alt="" className="sheet max-h-full max-w-full rounded-2xl" /></button>}
     {fwd && <div className="fixed inset-0 z-[60] grid place-items-end bg-black/60 p-3 sm:place-items-center" onClick={() => setFwd(undefined)}>

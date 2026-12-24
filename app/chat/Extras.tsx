@@ -61,7 +61,7 @@ export function floatEmoji(id: string, emoji: string) {
 }
 
 let x = 0, y = 0, hold: number | undefined, single: number | undefined, tap = 0, tapped: EventTarget | null = null, skip = false, axis = "";
-export function gestures(open: () => void, heart: (x: number, y: number) => void, view: (url: string) => void) {
+export function gestures(open: () => void, heart: (x: number, y: number) => void, view: (el: HTMLElement) => void) {
   const stop = () => clearTimeout(hold);
   const reset = (el: HTMLElement) => { stop(); el.style.translate = ""; el.style.removeProperty("--pull"); };
   return {
@@ -83,9 +83,9 @@ export function gestures(open: () => void, heart: (x: number, y: number) => void
       clearTimeout(single);
       if (tapped === e.currentTarget && Date.now() - tap < 300) { tap = 0; heart(e.clientX, e.clientY); return; }
       tap = Date.now(); tapped = e.currentTarget;
-      // a photo waits a moment before opening, so that a double tap can still reach it
-      const url = (e.target as Element).closest<HTMLElement>("[data-zoom]")?.dataset.zoom;
-      if (url) single = window.setTimeout(() => view(url), 300);
+      // a photo or video waits a moment before opening, so that a double tap can still reach it
+      const media = (e.target as Element).closest<HTMLElement>("[data-zoom]");
+      if (media) single = window.setTimeout(() => view(media), 300);
     },
   };
 }
