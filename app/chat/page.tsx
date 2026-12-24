@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
 import Call from "./Call";
-import Beam from "./Beam";
+import Beam, { Direct, forgetDirect, forgetAllDirect } from "./Beam";
 import { PasskeyCard } from "./Passkeys";
 import { applyLook, ThemePicker } from "../look";
 import { useRouter } from "next/navigation";
@@ -276,10 +276,23 @@ export default function Chat() {
     room.current?.track({ name: myName, typing: !!v });
     timer.current = window.setTimeout(() => room.current?.track({ name: myName, typing: false }), 2500);
   }
+  // videos are limited to 500 MB, however they were added (picked, dropped or pasted)
+  useEffect(() => {
+    const video = file && (file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i.test(file.name));
+    if (video && file.size > 500 * 1024 * 1024) { setFile(undefined); setErr("Videos can be up to 500 MB"); }
+  }, [file]);
+  // false when another transfer is still running
+  function sendDirect(f: File) {
+    const p = others0[0].profiles;
+    const free = !dispatchEvent(new CustomEvent("alap-beam", { cancelable: true, detail: { chat: active, peer, name: p.display_name || p.username, file: f } }));
+    if (free) setFile(undefined); else setErr("Wait for the current transfer to finish");
+  }
   async function send() {
     if (busy || (!file && !text.trim())) return;
     const secret = once && !!peer && !edit;
     if (secret && file && !file.type.startsWith("image/")) return setErr("View once works with text and photos only");
+    // too big to upload: in a one-to-one chat it goes straight to the other phone
+    if (file && !edit && !secret && peer && file.size > 26214400) return sendDirect(file);
     setBusy(true); setErr("");
     if (secret) {
       let path: string | null = null;
@@ -297,7 +310,7 @@ export default function Chat() {
     if (file && !edit) {
       const path = `${active}/${crypto.randomUUID()}`;
       const up = await db.storage.from("media").upload(path, file);
-      if (up.error) { setBusy(false); return setErr(/exceeded|too large/i.test(up.error.message) ? "Too big to upload. In a one-to-one chat, tap ⚡ Send directly." : up.error.message); }
+      if (up.error) { setBusy(false); return setErr(/exceeded|too large/i.test(up.error.message) ? "Too big to upload. Files over 25 MB can only be sent in a one-to-one chat." : up.error.message); }
       extra = { file_path: path, file_name: file.name, file_type: file.type };
     }
     const { error } = edit ? await db.from("messages").update({ body: text.trim(), edited: true }).eq("id", edit.id)
@@ -324,10 +337,10 @@ export default function Chat() {
   }
   async function remove(id: string) {
     if (sure !== id) return setSure(id);
-    const path = msgs.find(m => m.id === id)?.file_path;
+    const gone = msgs.find(m => m.id === id), path = gone?.file_path;
     const { error } = await db.from("messages").delete().eq("id", id);
     if (error) return setErr(error.message);
-    setMsgs(x => x.filter(m => m.id !== id)); load();
+    setMsgs(x => x.filter(m => m.id !== id)); load(); forgetDirect(gone?.file_type);
     if (path) { const f = await db.storage.from("media").remove([path]); urls.delete(path); if (f.error || !f.data.length) setErr("Message deleted, but its file could not be removed"); }
   }
   async function saveProfile(e: React.FormEvent<HTMLFormElement>) {
@@ -380,7 +393,7 @@ export default function Chat() {
     // never let a slow network hold up logging out
     await Promise.race([dropPush().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
     await db.auth.signOut({ scope: "local" }).catch(() => {});
-    urls.clear(); recent.clear();
+    urls.clear(); recent.clear(); await forgetAllDirect();
     router.replace("/auth");
   }
   async function download(m: Msg) {
@@ -566,7 +579,8 @@ export default function Chat() {
                 {quoted.url && quoted.file_type?.startsWith("image/") ? <img src={quoted.url} alt={quoted.file_name ?? "Photo"} /> : <span><span className="line-clamp-3">{quoted.body || quoted.file_name}</span></span>}</button>}
               <article tabIndex={0} {...gestures(() => { setSel(m.id); setSure(""); }, (x, y) => { burstHeart(x, y); if (!m.reactions.some(r => r.user_id === me && r.emoji === "❤️")) react(m, "❤️"); }, setZoom)} onKeyDown={e => e.key === "Enter" && setSel(m.id)} className={`pop bubble ${m.once ? "once-msg" : ""} ${m.file_type?.startsWith("image/") ? "photo" : ""} w-fit max-w-[82%] break-words px-3.5 py-2 ${own ? "ml-auto mine own" : "soft"} ${first ? "first" : ""} ${last ? "last" : ""}`}>
                 {!own && first && conv?.is_group && <b className="text-xs accent">{nameOf(m.sender_id)}</b>}
-                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} data-zoom={m.url} draggable={false} className="max-h-80 cursor-zoom-in rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
+                {m.file_type?.startsWith("beam:") && <Direct fileType={m.file_type} name={m.file_name ?? "file"} />}
+                {m.url && (m.file_type?.startsWith("image/") ? <img src={m.url} alt={m.file_name!} data-zoom={m.url} draggable={false} className="max-h-80 cursor-zoom-in rounded-2xl" /> : m.file_type?.startsWith("video/") ? <video src={m.url} controls playsInline preload="metadata" className="max-h-72 rounded-2xl" /> : m.file_type?.startsWith("audio/") ? <Voice src={m.url} id={m.id} /> : null)}
                 {m.file_path && !/^(image|video|audio)\//.test(m.file_type ?? "") && (() => { const ext = m.file_name?.split(".").pop()?.slice(0, 4).toUpperCase() ?? "FILE", pdf = ext === "PDF";
                   return <div className="doc" onClick={e => e.stopPropagation()}>
                     <a className="flex min-w-0 flex-1 items-center gap-3" href={m.url} target="_blank" rel="noreferrer">
@@ -589,10 +603,7 @@ export default function Chat() {
         {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
         {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
         {peer && !edit && (once || !!text.trim() || file) && <div className="flex items-center gap-2 overflow-x-auto px-3 py-1 text-sm">
-          {file && !once && <button type="button" className="chip shrink-0" disabled={busy} onClick={() => {
-            const p = others0[0].profiles;
-            dispatchEvent(new CustomEvent("alap-beam", { detail: { peer, name: p.display_name || p.username, file } })); setFile(undefined);
-          }}>⚡ Send directly, not stored</button>}
+          {file && !once && <button type="button" className="chip shrink-0" disabled={busy} onClick={() => sendDirect(file)}>⚡ Send directly, not stored</button>}
           {(once || !!text.trim() || file?.type.startsWith("image/")) && <button type="button" aria-pressed={once} className={`chip shrink-0 ${once ? "mine" : ""}`} onClick={() => { setOnce(!once); setReply(undefined); }}>👁 View once</button>}
           {once && Object.entries(covers).map(([k, [icon, name]]) => <button key={k} type="button" aria-pressed={cover === k} className={`chip shrink-0 ${cover === k ? "mine" : ""}`} onClick={() => setCover(k)}>{icon} {name}</button>)}</div>}
         {iBlocked && <p className="flex items-center justify-center gap-3 px-4 py-2 text-sm">You blocked this person. <button type="button" className="chip" onClick={() => friend(others0[0].profiles.username, "remove")}>Unblock</button></p>}
@@ -636,7 +647,7 @@ export default function Chat() {
       </div></div>}
     {(() => { const m = msgs.find(x => x.id === sel); if (!m) return null; const own = m.sender_id === me;
       const actions: Action[] = [{ label: "Reply", icon: <Icon n="reply" />, run: () => startReply(m) },
-        ...(m.once ? [] : [{ label: "Forward", icon: "↪", run: () => setFwd(m) }]),
+        ...(m.once || m.file_type?.startsWith("beam:") ? [] : [{ label: "Forward", icon: "↪", run: () => setFwd(m) }]),
         { label: "Pin", icon: <Icon n="pin" />, run: () => rpc("pin", { c: active, m: m.id }) },
         ...(own && m.body && !m.once ? [{ label: "Edit", icon: <Icon n="edit" />, run: () => { setEdit(m); setReply(undefined); setFile(undefined); setText(m.body!); input.current?.focus({ preventScroll: true }); } }] : []),
         ...(own ? [{ label: sure === m.id ? "Tap again to delete" : "Delete", icon: <Icon n="trash" />, danger: true, keep: true, run: () => remove(m.id) }] : [])];
