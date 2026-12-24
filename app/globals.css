@@ -297,3 +297,7 @@ html.typing .app aside nav{padding-bottom:.5rem}
 /* take the height of the real window, never a viewport unit: on iPhone those can run past the bottom of the screen */
 .app{height:var(--app-h,100%)}
 .overlay,.focus{height:var(--app-h,100%)!important}
+
+/* direct file transfer card */
+.beam{position:fixed;z-index:58;left:.75rem;right:.75rem;top:calc(env(safe-area-inset-top,0px) + .75rem);margin:0 auto;max-width:24rem;display:flex;flex-direction:column;gap:.5rem;padding:1rem;border-width:1px;border-radius:1.25rem;box-shadow:0 12px 40px #0009;animation:sheet .3s ease-out backwards}
+.beam progress{width:100%;height:.5rem;accent-color:var(--glow)}

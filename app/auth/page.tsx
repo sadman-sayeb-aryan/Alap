@@ -62,6 +62,13 @@ export default function Auth() {
     } catch { setNote({ ok: false, t: "Couldn’t connect. Check your internet and try again." }); }
     setBusy(false);
   }
+  async function passkey() {
+    setBusy(true); setNote(undefined); setResend(false);
+    const { error } = await db.auth.signInWithPasskey();
+    if (!error) return router.replace("/chat");
+    setNote({ ok: false, t: /abort|not ?allowed|cancel/i.test(error.name + error.message) ? "Passkey sign-in was cancelled." : "Couldn’t sign in with a passkey. Use your password, then add a passkey in Profile." });
+    setBusy(false);
+  }
   async function again() {
     const { error } = await db.auth.resend({ type: "signup", email, options: { emailRedirectTo: back() } });
     setNote(error ? { ok: false, t: error.message } : { ok: true, t: "Confirmation email sent again." });
@@ -103,6 +110,7 @@ export default function Auth() {
               <p className="muted mt-1">{password.length < 8 ? `${8 - password.length} more characters needed` : ["", "Fair", "Good", "Strong", "Very strong"][score]}</p></>}</div>}
           {mode === "signin" && <button type="button" onClick={() => go("forgot")} className="accent block text-sm underline">Forgot password?</button>}
           <button className="btn w-full py-3" disabled={busy}>{busy ? <><i className="spin" /> Please wait…</> : text[mode][2]}</button>
+          {mode === "signin" && <button type="button" className="chip w-full py-3 font-semibold" disabled={busy} onClick={passkey}>🔑 Sign in with fingerprint or face</button>}
           {note && <p role="alert" className={`soft rounded-2xl p-3 text-sm ${note.ok ? "text-teal-300" : "text-rose-300"}`}>{note.t}</p>}
           {resend && <button type="button" onClick={again} className="accent text-sm underline">Resend confirmation email</button>}
           {(mode === "forgot" || mode === "reset") && <button type="button" onClick={() => go("signin")} className="block text-sm underline">Back to sign in</button>}

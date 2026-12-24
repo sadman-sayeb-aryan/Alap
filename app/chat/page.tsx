@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
 import Call from "./Call";
+import Beam from "./Beam";
+import { PasskeyCard } from "./Passkeys";
 import { applyLook, ThemePicker } from "../look";
 import { useRouter } from "next/navigation";
 import { usePhoto } from "../photo";
@@ -295,7 +297,7 @@ export default function Chat() {
     if (file && !edit) {
       const path = `${active}/${crypto.randomUUID()}`;
       const up = await db.storage.from("media").upload(path, file);
-      if (up.error) { setBusy(false); return setErr(up.error.message); }
+      if (up.error) { setBusy(false); return setErr(/exceeded|too large/i.test(up.error.message) ? "Too big to upload. In a one-to-one chat, tap ⚡ Send directly." : up.error.message); }
       extra = { file_path: path, file_name: file.name, file_type: file.type };
     }
     const { error } = edit ? await db.from("messages").update({ body: text.trim(), edited: true }).eq("id", edit.id)
@@ -488,6 +490,7 @@ export default function Chat() {
           {profile?.status && <p className="muted text-sm">{profile.status}</p>}
           <span className="mt-2 flex gap-2 text-sm"><button className="btn" disabled={!profile} onClick={() => setEditing(true)}>Edit profile</button><button className="chip" onClick={invite}>Share link</button></span></div>
         <PhoneCard me={me} />
+        <PasskeyCard />
         <h3 className="group-title">Appearance</h3>
         <ThemePicker />
         <h3 className="group-title">Notifications</h3>
@@ -585,8 +588,12 @@ export default function Chat() {
           <button type="button" className="icon" aria-label="Cancel" onClick={() => { setReply(undefined); setEdit(undefined); setText(""); }}>✕</button></div>}
         {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
         {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
-        {peer && !edit && (once || !!text.trim() || file?.type.startsWith("image/")) && <div className="flex items-center gap-2 overflow-x-auto px-3 py-1 text-sm">
-          <button type="button" aria-pressed={once} className={`chip shrink-0 ${once ? "mine" : ""}`} onClick={() => { setOnce(!once); setReply(undefined); }}>👁 View once</button>
+        {peer && !edit && (once || !!text.trim() || file) && <div className="flex items-center gap-2 overflow-x-auto px-3 py-1 text-sm">
+          {file && !once && <button type="button" className="chip shrink-0" disabled={busy} onClick={() => {
+            const p = others0[0].profiles;
+            dispatchEvent(new CustomEvent("alap-beam", { detail: { peer, name: p.display_name || p.username, file } })); setFile(undefined);
+          }}>⚡ Send directly, not stored</button>}
+          {(once || !!text.trim() || file?.type.startsWith("image/")) && <button type="button" aria-pressed={once} className={`chip shrink-0 ${once ? "mine" : ""}`} onClick={() => { setOnce(!once); setReply(undefined); }}>👁 View once</button>}
           {once && Object.entries(covers).map(([k, [icon, name]]) => <button key={k} type="button" aria-pressed={cover === k} className={`chip shrink-0 ${cover === k ? "mine" : ""}`} onClick={() => setCover(k)}>{icon} {name}</button>)}</div>}
         {iBlocked && <p className="flex items-center justify-center gap-3 px-4 py-2 text-sm">You blocked this person. <button type="button" className="chip" onClick={() => friend(others0[0].profiles.username, "remove")}>Unblock</button></p>}
         <form onSubmit={e => { e.preventDefault(); setEmoji(false); send(); }} className="line flex items-end gap-1 border-t p-3">
@@ -636,5 +643,6 @@ export default function Chat() {
       return <Focus key={m.id} id={m.id} own={own} tint={look.out} mine={m.reactions.find(r => r.user_id === me)?.emoji} close={() => setSel("")} react={x => react(m, x)} actions={actions} />; })()}
     <Dialog />
     <Call me={me} myName={profile?.display_name || myName} />
+    <Beam me={me} />
   </main>;
 }
