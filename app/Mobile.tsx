@@ -5,23 +5,30 @@ export default function Mobile() {
   const [prompt, setPrompt] = useState<any>(), [ios, setIos] = useState(false);
   useEffect(() => {
     const vv = window.visualViewport;
-    // keep the screen above the on-screen keyboard. With no keyboard the CSS fills the whole screen,
-    // because some phones report a visible height that is shorter than the screen
+    // keep the screen above the on-screen keyboard. While you type on a phone, the app is exactly as tall
+    // as the part you can see. Otherwise the CSS fills the whole screen.
+    // (Comparing heights to detect the keyboard doesn't work: some iPhones shrink both numbers together.)
+    const typing = () => matchMedia("(pointer:coarse)").matches && !!document.activeElement?.matches(
+      "textarea, [contenteditable=true], input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color],[type=button],[type=submit])");
     const fit = () => {
       if (!vv || vv.scale > 1.01) return;
-      const root = document.documentElement, keyboard = window.innerHeight - vv.height > 150;
-      root.classList.toggle("typing", keyboard);
-      if (keyboard) { root.style.setProperty("--app-h", vv.height + "px"); root.style.setProperty("--app-top", vv.offsetTop + "px"); }
+      const root = document.documentElement, on = typing();
+      root.classList.toggle("typing", on);
+      if (on) { root.style.setProperty("--app-h", vv.height + "px"); root.style.setProperty("--app-top", vv.offsetTop + "px"); }
       else { root.style.removeProperty("--app-h"); root.style.removeProperty("--app-top"); }
       if (document.querySelector("main.app")) scrollTo(0, 0);
     };
+    // the keyboard slides in after the field is focused, and not every phone says when it has finished
+    let waits: number[] = [];
+    const focus = () => { waits.forEach(clearTimeout); waits = [150, 350, 700].map(ms => window.setTimeout(fit, ms)); };
     fit(); vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
+    addEventListener("focusin", focus); addEventListener("focusout", focus);
     const installed = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone;
     const later = localStorage.getItem("no-install");
     const ask = (e: Event) => { e.preventDefault(); if (!later) setPrompt(e); };
     addEventListener("beforeinstallprompt", ask);
     if (!installed && !later && /iPhone|iPad|iPod/.test(navigator.userAgent)) setIos(true);
-    return () => { vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); removeEventListener("beforeinstallprompt", ask); };
+    return () => { waits.forEach(clearTimeout); removeEventListener("focusin", focus); removeEventListener("focusout", focus); vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); removeEventListener("beforeinstallprompt", ask); };
   }, []);
   const close = () => { localStorage.setItem("no-install", "1"); setPrompt(undefined); setIos(false); };
   if (!prompt && !ios) return null;
