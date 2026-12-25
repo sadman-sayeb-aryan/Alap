@@ -402,7 +402,7 @@ export default function Chat() {
     await Promise.race([dropPush().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
     await db.auth.signOut({ scope: "local" }).catch(() => {});
     urls.clear(); recent.clear(); await forgetAllDirect();
-    router.replace("/");
+    location.replace("/Alap/"); // full reload to the home page, so nothing from the old session remains
   }
   async function download(m: Msg) {
     const { data, error } = await db.storage.from("media").download(m.file_path!);
