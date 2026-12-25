@@ -143,7 +143,7 @@ export default function Chat() {
       if (!session && error?.name === "AuthRetryableFetchError") return setErr("Can’t connect. Check your internet, then reopen Alap.");
       const add = new URLSearchParams(location.search).get("add"); if (add) localStorage.setItem("add", add);
       applyLook();
-      if (!data.user) return void (location.href = "/Alap/auth/");
+      if (!data.user) return void location.replace("/Alap/"); // signed out: the home page, with its sign-in buttons
       setMe(data.user.id); setName(data.user.user_metadata.username); load();
       const who = localStorage.getItem("add"); localStorage.removeItem("add");
       if (who && who !== data.user.user_metadata.username && await ask({ title: `Add ${who} as a friend?`, ok: "Add" })) db.rpc("friend", { name: who, act: "add" }).then(({ error }) => { if (error) setErr(error.message); else { setTab("friends"); load(); } });
@@ -402,7 +402,7 @@ export default function Chat() {
     await Promise.race([dropPush().catch(() => {}), new Promise(done => setTimeout(done, 1500))]);
     await db.auth.signOut({ scope: "local" }).catch(() => {});
     urls.clear(); recent.clear(); await forgetAllDirect();
-    router.replace("/auth");
+    router.replace("/");
   }
   async function download(m: Msg) {
     const { data, error } = await db.storage.from("media").download(m.file_path!);
@@ -611,7 +611,7 @@ export default function Chat() {
         {file && <div className="flex items-center gap-3 px-4 text-sm">{file.type.startsWith("image/") && <img src={preview} alt="" className="h-16 rounded-xl" />}<span className="min-w-0 truncate">{busy ? "Uploading…" : file.name}</span><button className="underline" onClick={() => setFile(undefined)}>Remove</button></div>}
         {emoji && <div className="pop soft mx-3 flex flex-wrap gap-1 rounded-2xl p-2 text-2xl">{["😀", "😂", "😍", "🥰", "😎", "😭", "😡", "👍", "👏", "🙏", "🔥", "🎉", "❤️", "💔", "☕", "✨"].map(x => <button key={x} type="button" className="rounded-lg px-1 transition hover:scale-125" onClick={() => type(text + x)}>{x}</button>)}</div>}
         {peer && !edit && (once || !!text.trim() || file) && <div className="flex items-center gap-2 overflow-x-auto px-3 py-1 text-sm">
-          {file && !once && <button type="button" className="send-direct" disabled={busy} onClick={() => sendDirect(file)} aria-label="Send directly, not stored" title="Send directly, not stored">⚡</button>}
+          {file && !once && <button type="button" className="chip shrink-0" disabled={busy} onClick={() => sendDirect(file)}>⚡ Send directly, not stored</button>}
           {(once || !!text.trim() || file?.type.startsWith("image/")) && <button type="button" aria-pressed={once} className={`chip shrink-0 ${once ? "mine" : ""}`} onClick={() => { setOnce(!once); setReply(undefined); }}>👁 View once</button>}
           {once && Object.entries(covers).map(([k, [icon, name]]) => <button key={k} type="button" aria-pressed={cover === k} className={`chip shrink-0 ${cover === k ? "mine" : ""}`} onClick={() => setCover(k)}>{icon} {name}</button>)}</div>}
         {iBlocked && <p className="flex items-center justify-center gap-3 px-4 py-2 text-sm">You blocked this person. <button type="button" className="chip" onClick={() => friend(others0[0].profiles.username, "remove")}>Unblock</button></p>}
