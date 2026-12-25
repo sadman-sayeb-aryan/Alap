@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 type Look = { glow: string; out: string; wall: string };
-const base: Look = { glow: "#ff9452", out: "#97431f", wall: "alpona" };
-const presets: [string, string, string][] = [["Shiuli", "#ff9452", "#97431f"], ["Gold", "#e2b857", "#6e5520"], ["Crimson", "#ff7a6b", "#8f2f36"], ["Blue", "#5aa7ff", "#1d4a80"], ["Emerald", "#34d3a0", "#115e48"], ["Violet", "#b794ff", "#4c2f8f"], ["Rose", "#ff7eb6", "#8a2457"]];
+const base: Look = { glow: "#ff9452", out: "#97431f", wall: "jamdani" };
+const presets: [string, string, string][] = [["Orange", "#ff9452", "#97431f"], ["Gold", "#e2b857", "#6e5520"], ["Crimson", "#ff7a6b", "#8f2f36"], ["Blue", "#5aa7ff", "#1d4a80"], ["Emerald", "#34d3a0", "#115e48"], ["Violet", "#b794ff", "#4c2f8f"], ["Rose", "#ff7eb6", "#8a2457"]];
 const read = (): Look => { try { return { ...base, ...JSON.parse(localStorage.getItem("look") ?? "{}") }; } catch { return base; } };
 // dark text on light accents, white on dark ones
 const on = (hex: string) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 140 ? "#14110a" : "#fff"; };

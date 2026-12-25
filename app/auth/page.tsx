@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { db } from "../lib";
 import { keepPhoto } from "../photo";
-const Flower = dynamic(() => import("../Flower"), { ssr: false });
+const Talk = dynamic(() => import("../Talk"), { ssr: false });
 type Mode = "signin" | "signup" | "forgot" | "reset";
 const text: Record<Mode, [string, string, string]> = {
   signin: ["Welcome back", "Sign in to see your chats.", "Sign in"],
@@ -86,7 +86,7 @@ export default function Auth() {
   return <main onPointerMove={lean} className="auth grid min-h-dvh place-items-center p-4">
     <div data-mode={mode} className="glass grid w-full max-w-4xl overflow-hidden md:grid-cols-2">
       <aside aria-hidden className="garden relative flex h-52 flex-col justify-between overflow-hidden p-6 md:h-auto md:p-10">
-        <div className="absolute inset-0"><Flower bloom={mode === "signup" ? 1 : mode === "signin" ? .75 : .2} /></div>
+        <div className="absolute inset-0"><Talk /></div>
         <p className="relative text-2xl font-extrabold md:text-3xl">Alap · আলাপ</p>
         <p className="relative">{mode === "signup" ? "নতুন বন্ধু, নতুন আলাপ" : mode === "signin" ? "আবার দেখা হলো" : "চিন্তা নেই, ফিরে আসুন"}</p>
       </aside>
