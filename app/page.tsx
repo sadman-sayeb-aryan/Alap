@@ -62,6 +62,7 @@ export default function Home() {
 
   return <main className="mx-auto max-w-6xl px-5">
     <Resume />
+    <header className="nav"><Link href="/" className="text-xl font-extrabold">Alap <span className="accent">আলাপ</span></Link><Link href="/auth" className="chip px-4 py-2 text-sm">Sign in</Link></header>
     <span className="progress" style={{ transform: `scaleX(${at / (scenes.length - 1)})` }} aria-hidden />
     <div ref={story} className="story md:grid md:grid-cols-2 md:gap-12">
       <div className="stage sticky top-0 z-10 flex h-[48dvh] items-center md:order-2 md:h-[100dvh]">
@@ -71,7 +72,7 @@ export default function Home() {
       </div>
       <div>{scenes.map(([name, title, body], i) =>
         <section key={name} className={`scene flex min-h-[52dvh] flex-col justify-center py-6 md:min-h-[100dvh] ${at === i ? "on" : ""}`}>
-          {i === 0 && <p className="mb-3 text-2xl font-bold accent">Alap · আলাপ</p>}
+          {i === 0 && <p className="mb-3 font-bold accent">নতুন আলাপ শুরু হোক</p>}
           {i === 0 ? <h1 className="title">{title}</h1> : <h2 className="title">{title}</h2>}
           <p className="muted mt-4 max-w-md text-lg">{body}</p>
           {(i === 0 || i === 4) && <div className="mt-7"><Join /></div>}
