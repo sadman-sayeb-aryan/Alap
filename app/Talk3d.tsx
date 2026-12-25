@@ -27,11 +27,37 @@ const slab = (() => {
 const edge = new Float32Array(slab.getPoints(24).flatMap(p => [p.x * 1.04, p.y * 1.07, 0]));
 const accent = (i: number) => i % 2 ? "#ff9452" : "#6f8cff";
 
+// a small man or woman inside the round badge (centre 130,140, radius 72)
+function person(g: CanvasRenderingContext2D, woman: boolean, badge: string) {
+  const dot = (x: number, y: number, r: number, from = 0, to = Math.PI * 2) => { g.beginPath(); g.arc(x, y, r, from, to); g.fill(); };
+  g.save(); g.beginPath(); g.arc(130, 140, 72, 0, Math.PI * 2); g.clip();
+  g.fillStyle = "#fff";
+  if (woman) { // long hair falling to the shoulders
+    g.beginPath(); g.moveTo(88, 166); g.bezierCurveTo(92, 140, 86, 82, 130, 80); g.bezierCurveTo(174, 82, 168, 140, 172, 166); g.quadraticCurveTo(130, 180, 88, 166); g.fill();
+    g.fillStyle = badge; dot(130, 127, 30); // gap between hair and face
+    g.fillStyle = "#fff"; dot(130, 130, 24);
+    // side-swept fringe, kept inside the outline of the face
+    g.save(); g.beginPath(); g.arc(130, 130, 25, 0, Math.PI * 2); g.clip(); g.fillStyle = badge;
+    g.beginPath(); g.moveTo(100, 122); g.quadraticCurveTo(132, 124, 147, 106); g.quadraticCurveTo(150, 119, 160, 124); g.lineTo(160, 100); g.lineTo(100, 100); g.closePath();
+    g.fill(); g.restore();
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(84, 214); g.bezierCurveTo(90, 176, 108, 164, 130, 164); g.bezierCurveTo(152, 164, 170, 176, 176, 214); g.fill();
+    g.fillStyle = badge; g.beginPath(); g.moveTo(116, 164); g.lineTo(130, 186); g.lineTo(144, 164); g.fill();
+  } else { // short hair, broad shoulders, collar and tie
+    dot(130, 124, 27);
+    // hair swept to one side, sitting just above the face
+    g.beginPath(); g.moveTo(101, 128); g.bezierCurveTo(94, 90, 122, 80, 146, 88); g.bezierCurveTo(164, 92, 164, 112, 158, 128); g.lineTo(153, 115); g.bezierCurveTo(140, 104, 120, 114, 107, 110); g.closePath(); g.fill();
+    g.strokeStyle = badge; g.lineWidth = 4; g.beginPath(); g.moveTo(107, 111); g.bezierCurveTo(120, 115, 140, 105, 153, 116); g.stroke();
+    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(72, 214); g.lineTo(74, 188); g.quadraticCurveTo(80, 162, 112, 158); g.lineTo(148, 158); g.quadraticCurveTo(180, 162, 186, 188); g.lineTo(188, 214); g.fill();
+    g.fillStyle = badge; g.beginPath(); g.moveTo(125, 159); g.lineTo(135, 159); g.lineTo(133, 169); g.lineTo(139, 196); g.lineTo(130, 208); g.lineTo(121, 196); g.lineTo(127, 169); g.fill();
+  }
+  g.restore();
+}
+
 function print([name, line, time]: string[], c: string) {
   const el = document.createElement("canvas"); el.width = 990; el.height = 510;
   const g = el.getContext("2d")!;
   g.fillStyle = c; g.beginPath(); g.arc(130, 140, 72, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "700 72px system-ui"; g.fillText(name[0], 130, 166);
+  person(g, name === "Nadia", c); g.fillStyle = "#fff";
   g.textAlign = "left"; g.font = "700 70px system-ui"; g.fillText(name, 236, 164);
   g.font = "600 82px 'Hind Siliguri', system-ui"; g.fillText(line, 60, 340, 870);
   g.textAlign = "right"; g.fillStyle = "#c6cfee"; g.font = "500 46px system-ui"; g.fillText(time, 930, 446);
