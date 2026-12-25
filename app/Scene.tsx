@@ -6,15 +6,13 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 // one conversation, in order: [name, message, time]
 const talk = [
-  ["Nadia", "Are you free today?", "7:40"],
-  ["Aryan", "হ্যাঁ, বলো কী হয়েছে?", "7:41 ✓✓"],
-  ["Nadia", "চলো দেখা করি", "7:41"],
-  ["Aryan", "Sure! Where?", "7:42 ✓✓"],
-  ["Nadia", "The usual place ☕", "7:43"],
-  ["Aryan", "আসছি, ১০ মিনিট", "7:43 ✓✓"],
+  ["Aryan", "Are you free today?", "7:40"],
+  ["Nadia", "হ্যাঁ, বলো", "7:41 ✓✓"],
+  ["Aryan", "চলো দেখা করি", "7:41"],
+  ["Nadia", "Sure!", "7:42 ✓✓"],
 ];
-// Nadia on the left, Aryan on the right: [x, y] as a share of the screen
-const wide: [number, number][] = [[-.36, .3], [.36, .18], [-.36, 0], [.36, -.12], [-.36, -.3], [.36, -.4]];
+// Aryan on the left, Nadia on the right: [x, y] as a share of the screen
+const wide: [number, number][] = [[-.36, .24], [.36, .08], [-.36, -.14], [.36, -.3]];
 const small: [number, number][] = [[-.17, .41], [.17, .3], [-.17, -.32], [.17, -.43]];
 
 const slab = (() => {

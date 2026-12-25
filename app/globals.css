@@ -445,3 +445,16 @@ main.grid .field:focus{border-color:var(--brand)}
 main.grid .btn{border-radius:.8rem;box-shadow:0 5px 0 #9a461a}
 main.grid .btn:active{translate:0 4px;box-shadow:0 1px 0 #9a461a}
 main.grid h1{text-align:center}main.grid section>p{text-align:center}
+
+/* ---- buttons ---- */
+.hero .btn,.hero .chip{display:inline-flex;align-items:center;justify-content:center;width:13rem;height:3.25rem;padding:0!important;border-radius:999px;font-weight:700}
+.hero .chip{border:2px solid var(--brand);background:#111830;color:#fff}
+.hero .chip:hover{background:#242f5c}
+main.grid section .soft>button{color:#dbe2ff}
+main.grid section .soft>button[aria-pressed=true]{background:var(--brand);color:var(--on)}
+main.grid .btn{font-weight:700}
+/* a switched-off button stays readable (for example Send feedback before you type) */
+.btn:disabled{opacity:1;background:#34427a;color:#fff;box-shadow:none;cursor:not-allowed;translate:none}
+/* send directly: a small round bolt */
+.direct{flex:none;display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;background:linear-gradient(135deg,#ffd166,#ff7a2f);color:#2a1002;font-size:1.15rem;box-shadow:0 0 0 3px rgba(255,148,82,.25)}
+.direct:disabled{opacity:.6}
