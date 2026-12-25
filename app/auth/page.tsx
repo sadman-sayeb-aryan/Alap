@@ -110,6 +110,7 @@ export default function Auth() {
               <p className="muted mt-1">{password.length < 8 ? `${8 - password.length} more characters needed` : ["", "Fair", "Good", "Strong", "Very strong"][score]}</p></>}</div>}
           {mode === "signin" && <button type="button" onClick={() => go("forgot")} className="accent block text-sm underline">Forgot password?</button>}
           <button className="btn w-full py-3" disabled={busy}>{busy ? <><i className="spin" /> Please wait…</> : text[mode][2]}</button>
+          {mode === "signup" && <p className="muted text-center text-xs">By creating an account you accept our <Link href="/privacy" className="underline">privacy policy</Link>.</p>}
           {mode === "signin" && <button type="button" className="chip w-full py-3 font-semibold" disabled={busy} onClick={passkey}>🔑 Sign in with fingerprint or face</button>}
           {note && <p role="alert" className={`soft rounded-2xl p-3 text-sm ${note.ok ? "text-teal-300" : "text-rose-300"}`}>{note.t}</p>}
           {resend && <button type="button" onClick={again} className="accent text-sm underline">Resend confirmation email</button>}

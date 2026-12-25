@@ -20,7 +20,7 @@ export default function Home() {
     </section>
     <section className="mx-auto grid max-w-4xl gap-4 px-5 pb-24 md:grid-cols-3">{features.map(([t, d]) =>
       <div key={t} className="glass lift p-5"><h2 className="text-lg font-bold accent">{t}</h2><p className="muted mt-1">{d}</p></div>)}
-      <p className="muted text-center text-sm md:col-span-3">Only the people in a chat can read it.</p>
+      <p className="muted text-center text-sm md:col-span-3"><Link href="/privacy" className="underline">Privacy policy</Link></p>
     </section>
   </main>;
 }

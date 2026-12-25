@@ -520,6 +520,7 @@ export default function Chat() {
         <h3 className="group-title">Privacy</h3>
         <button className="card w-full justify-between text-sm" onClick={() => { setTab("friends"); setQ(""); }}>Blocked people <span className="muted">{pals.filter(p => p.status === "blocked").length} ›</span></button>
         <Help />
+        <a href="/Alap/privacy/" className="card w-full justify-between text-sm">Privacy policy <span className="muted">›</span></a>
         <h3 className="group-title">Account</h3>
         <button className="card w-full justify-between text-sm" onClick={() => { location.href = "/Alap/auth/?mode=reset"; }}>Change password <span className="muted">›</span></button>
         <button type="button" className="logout" disabled={leaving} onClick={logout}>{leaving ? <><i className="spin" /> Logging out…</> : <><Icon n="exit" /> Log out</>}</button>
