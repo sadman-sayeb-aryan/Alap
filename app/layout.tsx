@@ -2,7 +2,7 @@ import "./globals.css";
 import Bg from "./Bg";
 import Mobile from "./Mobile";
 import Splash from "./Splash";
-export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" as const, themeColor: "#0d1117", interactiveWidget: "resizes-content" as const };
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" as const, themeColor: "#080c1c", interactiveWidget: "resizes-content" as const };
 export const metadata = { title: "Alap", description: "Communication, Reimagined.", manifest: "/Alap/manifest.json", appleWebApp: { capable: true, title: "Alap", statusBarStyle: "black" as const }, icons: { icon: "/Alap/icon-192.png", apple: "/Alap/apple-touch-icon.png" } };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="en"><body><Splash /><Bg /><Mobile />{children}</body></html>;
