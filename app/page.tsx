@@ -11,8 +11,8 @@ const features = [
 export default function Home() {
   return <main className="story">
     <Resume />
-    <header className="nav"><Link href="/" className="text-xl font-extrabold">Alap <span className="accent">আলাপ</span></Link><Link href="/auth" className="chip px-4 py-2 text-sm">Sign in</Link></header>
-    <section className="hero flex min-h-[100dvh] flex-col items-center justify-center px-5 text-center">
+    <header className="alap-nav"><Link href="/" className="text-xl font-extrabold">Alap <span className="accent">আলাপ</span></Link><Link href="/auth" className="chip px-4 py-2 text-sm">Sign in</Link></header>
+    <section className="alap-hero flex min-h-[100dvh] flex-col items-center justify-center px-5 text-center">
       <p className="rise accent mb-4 font-bold">নতুন আলাপ শুরু হোক</p>
       <h1 className="title rise max-w-3xl">Good talk starts here.</h1>
       <p className="muted rise mt-5 max-w-md text-lg">Private and group chats that update live, with photos, voice messages and files.</p>
