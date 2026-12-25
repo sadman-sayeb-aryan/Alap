@@ -407,3 +407,19 @@ main.grid [role=alert]{border:1px solid currentColor}
 /* home navigation */
 .nav{position:absolute;inset:0 0 auto;z-index:30;display:flex;align-items:center;justify-content:space-between;max-width:72rem;margin:auto;padding:max(1rem,env(safe-area-inset-top)) 1.25rem}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- home without the card; 3D sign-in ---- */
+.story .scene{text-shadow:0 2px 18px #080c1c}
+@media (max-width:767px){.story .scene:not(.on){opacity:0}}
+.auth{perspective:1400px}
+.auth>.glass{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out}
+.auth>.glass:focus-within{transform:none}
+/* a different animation name per mode makes the card turn each time, without clearing typed text */
+.auth>.glass[data-mode=signin]{animation:turn-a .7s cubic-bezier(.2,.9,.3,1) backwards}
+.auth>.glass[data-mode=signup]{animation:turn-b .7s cubic-bezier(.2,.9,.3,1) backwards}
+.auth>.glass[data-mode=forgot],.auth>.glass[data-mode=reset]{animation:turn-c .6s ease-out backwards}
+@keyframes turn-a{from{transform:rotateY(-55deg) scale(.9);opacity:0}}
+@keyframes turn-b{from{transform:rotateY(55deg) scale(.9);opacity:0}}
+@keyframes turn-c{from{transform:rotateX(40deg) scale(.92);opacity:0}}
+.garden{color:#fff;background:radial-gradient(circle at 50% 50%,#34478f,#0d1330 75%);text-shadow:0 2px 12px #000}
+@media (prefers-reduced-motion:reduce){.auth>.glass{transform:none!important;animation:none!important}}

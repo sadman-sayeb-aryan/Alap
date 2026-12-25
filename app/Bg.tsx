@@ -8,4 +8,4 @@ export default function Bg() { const path = usePathname(), chat = path.startsWit
   // decided after loading, so the server and the phone render the same first page
   const [show, setShow] = useState(false);
   useEffect(() => setShow(!(chat && matchMedia("(max-width: 767px)").matches)), [chat]);
-  return show ? <Scene dim={chat} home={path === "/"} /> : null; }
+  return show && !path.startsWith("/auth") ? <Scene dim={chat} home={path === "/"} /> : null; }

@@ -2,6 +2,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import type { Group, Points } from "three";
+import { Lights, Shiuli } from "./Flower";
 
 const Mat = ({ c, wire }: { c: string; wire?: boolean }) => <meshStandardMaterial color={c} emissive={c} emissiveIntensity={.25} metalness={.45} roughness={.18} wireframe={wire} />;
 const Bubble = ({ c }: { c: string }) => <group>
@@ -39,54 +40,50 @@ function World() {
   </>;
 }
 
-// home page: the camera flies through five stations as you scroll
-const GAP = 9;
+// home page: one shiuli flower that changes with each section
 function Journey({ still, phone }: { still: boolean; phone: boolean }) {
-  const all = useRef<Group>(null), p = useRef(0), mouse = useRef(0);
-  const invalidate = useThree(s => s.invalidate);
-  const dots = useMemo(() => new Float32Array(phone ? 600 : 1500).map((_, i) => i % 3 === 2 ? 8 - Math.random() * 52 : (Math.random() - .5) * 20), [phone]);
+  const main = useRef<Group>(null), rings = useRef<Group>(null), friends = useRef<Group>(null), pair = useRef<Group>(null), fall = useRef<Group>(null);
+  const p = useRef(0), invalidate = useThree(s => s.invalidate);
   useEffect(() => {
-    const move = (e: PointerEvent) => { mouse.current = e.clientX / innerWidth - .5; };
     const redraw = () => invalidate();
-    addEventListener("pointermove", move); addEventListener("scroll", redraw, { passive: true });
-    return () => { removeEventListener("pointermove", move); removeEventListener("scroll", redraw); };
+    addEventListener("scroll", redraw, { passive: true });
+    return () => removeEventListener("scroll", redraw);
   }, [invalidate]);
-  useFrame(({ clock, camera, viewport }, dt) => {
+  useFrame(({ clock, viewport, pointer }, dt) => {
     const r = document.querySelector(".story")?.getBoundingClientRect();
     const goal = r ? Math.min(1, Math.max(0, -r.top / (r.height - innerHeight || 1))) : 0;
     p.current = still ? goal : p.current + (goal - p.current) * (1 - Math.exp(-4.5 * dt));
     const at = p.current * 4, t = still ? 0 : clock.elapsedTime;
-    camera.position.set(Math.sin(at * Math.PI / 2) * .8 + (still ? 0 : mouse.current), 0, 7 - at * GAP);
-    camera.lookAt(0, 0, camera.position.z - 7);
-    const side = phone ? 0 : Math.min(3.1, 7 * Math.tan(25 * Math.PI / 180) * viewport.aspect * .48);
-    all.current!.children.forEach((station, i) => {
-      station.position.x = side;
-      station.rotation.y = Math.sin(t * .4 + i) * .3;
-      station.children.forEach((c, j) => {
-        c.position.y = c.userData.y + Math.sin(t * .9 + j * 1.7) * .14;
-        if (c.userData.ring) c.scale.setScalar(1 + Math.sin(t * 2.4 - j) * .09);
-        // the two friends start apart and meet at the end
-        if (c.userData.side) c.position.x = c.userData.side * (i === 4 ? 1 + Math.max(0, 4 - at) * 2 : 2.4);
-      });
+    const near = (i: number) => Math.max(0, 1 - Math.abs(at - i));
+    const root = main.current!.parent!;
+    root.position.set(phone ? 0 : viewport.width * .23, phone ? viewport.height * .2 : 0, 0);
+    root.scale.setScalar(phone ? Math.min(.55, viewport.width / 7) : Math.min(1, viewport.width / 11));
+    root.rotation.set(still ? -.3 : -.3 + pointer.y * .15, still ? 0 : pointer.x * .25, 0);
+    main.current!.rotation.z = t * .1 + at * 1.6;
+    main.current!.position.x = -near(4) * 1.1 - Math.max(0, at - 4) ;
+    main.current!.scale.setScalar(1 - near(3) * .35 - near(4) * .35);
+    rings.current!.children.forEach((c, i) => c.scale.setScalar(near(2) * (1 + Math.sin(t * 2.5 - i) * .06)));
+    friends.current!.rotation.z = t * .2;
+    friends.current!.scale.setScalar(near(3));
+    pair.current!.scale.setScalar(near(4) * .65);
+    pair.current!.position.x = 1.2 + (1 - near(4)) * 4;
+    pair.current!.rotation.z = -t * .1;
+    fall.current!.children.forEach((c, i) => {
+      c.position.y = 6 - ((t * (.35 + i % 3 * .12) + i * 1.7 + at * 2) % 12);
+      c.rotation.set(t * .4 + i, t * .3, i);
     });
   });
-  const place = (i: number): [number, number, number] => [0, phone ? -2.3 : i === 4 ? -2 : 0, -i * GAP];
-  const small = phone ? .45 : 1;
-  const bubble = (key: number, c: string, x: number, y: number, z: number, s: number, side?: number) =>
-    <group key={key} position={[x, y, z]} scale={side === -1 ? [-s, s, s] : s} userData={{ y, side }}><Bubble c={c} /></group>;
   return <>
-    <fog attach="fog" args={["#080c1c", 8, 19]} />
-    <pointLight position={[-5, 3, 4]} color="#ffb48a" intensity={30} distance={60} />
-    <group ref={all}>
-      <group position={place(0)} scale={small}>{bubble(0, "#ff9452", -2.4, 1.7, 0, .7, 1)}{bubble(1, "#4f6fd6", 2.4, -1.7, -.5, .6, -1)}</group>
-      <group position={place(1)} scale={small}>{[0, 1, 2, 3].map(j => bubble(j, j % 2 ? "#ff9452" : "#4f6fd6", j % 2 ? 2.3 : -2.3, 2.1 - j * 1.4, -j * .4, .5))}</group>
-      <group position={place(2)} scale={small}>{[0, 1, 2, 3].map(j =>
-        <mesh key={j} position={[0, 0, -j * .5]} userData={{ y: 0, ring: true }}><torusGeometry args={[1.6 + j * .45, .05, 12, 96]} /><Mat c={j % 2 ? "#1a8c82" : "#ff9452"} /></mesh>)}</group>
-      <group position={place(3)} scale={small}>{[0, 1, 2, 3, 4, 5].map(j => { const a = j / 6 * Math.PI * 2;
-        return bubble(j, ["#ff9452", "#4f6fd6", "#1a8c82"][j % 3], Math.cos(a) * 2.5, Math.sin(a) * 2.3, Math.sin(a * 2) * .6, .45); })}</group>
-      <group position={place(4)} scale={small}>{bubble(0, "#ff9452", -1, 0, 0, .65, 1)}{bubble(1, "#4f6fd6", 1, 0, 0, .65, -1)}</group>
+    <Lights />
+    <group>
+      <group ref={main}><Shiuli bloom={() => .35 + Math.min(1, p.current * 3) * .65} /></group>
+      <group ref={rings}>{[0, 1, 2].map(i => <mesh key={i}><torusGeometry args={[2.5 + i * .5, .025, 8, 96]} /><meshBasicMaterial color={i % 2 ? "#4fd1c5" : "#ff9452"} /></mesh>)}</group>
+      <group ref={friends}>{[0, 1, 2, 3, 4].map(i => { const a = i / 5 * Math.PI * 2;
+        return <group key={i} position={[Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0]} scale={.38}><Shiuli bloom={() => 1} /></group>; })}</group>
+      <group ref={pair}><Shiuli bloom={() => 1} /></group>
     </group>
-    <points><bufferGeometry><bufferAttribute attach="attributes-position" args={[dots, 3]} /></bufferGeometry><pointsMaterial size={.045} color="#ffc9a3" /></points>
+    <group ref={fall}>{Array.from({ length: phone ? 5 : 10 }, (_, i) =>
+      <group key={i} position={[((i * 3.7) % 14) - 7, 0, -3 - i % 4]} scale={.18}><Shiuli bloom={() => .9} /></group>)}</group>
   </>;
 }
 export default function Scene({ dim, home }: { dim: boolean; home: boolean }) {

@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { db } from "../lib";
 import { keepPhoto } from "../photo";
+const Flower = dynamic(() => import("../Flower"), { ssr: false });
 type Mode = "signin" | "signup" | "forgot" | "reset";
 const text: Record<Mode, [string, string, string]> = {
   signin: ["Welcome back", "Sign in to see your chats.", "Sign in"],
@@ -74,14 +76,19 @@ export default function Auth() {
     setNote(error ? { ok: false, t: error.message } : { ok: true, t: "Confirmation email sent again." });
   }
 
-  return <main className="grid min-h-dvh place-items-center p-4">
-    <div className="glass grid w-full max-w-4xl overflow-hidden md:grid-cols-2">
-      <aside aria-hidden className="mine hidden flex-col justify-between gap-10 p-10 md:flex">
-        <p className="text-3xl font-extrabold">Alap · আলাপ</p>
-        <div className="space-y-4 text-lg">
-          <p className="float w-fit rounded-3xl rounded-bl-sm bg-white/20 px-5 py-3">কেমন আছো? 👋</p>
-          <p className="float ml-auto w-fit rounded-3xl rounded-br-sm bg-white px-5 py-3 text-neutral-900 [animation-delay:1.5s]">Great, now that you’re here!</p></div>
-        <p>Private chats, groups, voice messages and polls.</p>
+  // the card leans toward the mouse, and lies flat while you type
+  const lean = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
+    e.currentTarget.style.setProperty("--ry", (e.clientX / innerWidth - .5) * 7 + "deg");
+    e.currentTarget.style.setProperty("--rx", (.5 - e.clientY / innerHeight) * 5 + "deg");
+  };
+
+  return <main onPointerMove={lean} className="auth grid min-h-dvh place-items-center p-4">
+    <div data-mode={mode} className="glass grid w-full max-w-4xl overflow-hidden md:grid-cols-2">
+      <aside aria-hidden className="garden relative flex h-52 flex-col justify-between overflow-hidden p-6 md:h-auto md:p-10">
+        <div className="absolute inset-0"><Flower bloom={mode === "signup" ? 1 : mode === "signin" ? .75 : .2} /></div>
+        <p className="relative text-2xl font-extrabold md:text-3xl">Alap · আলাপ</p>
+        <p className="relative">{mode === "signup" ? "নতুন বন্ধু, নতুন আলাপ" : mode === "signin" ? "আবার দেখা হলো" : "চিন্তা নেই, ফিরে আসুন"}</p>
       </aside>
       <section className="p-7 md:p-10">
         <Link href="/" className="muted text-sm underline">Back to home</Link>
