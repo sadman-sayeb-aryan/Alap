@@ -58,3 +58,33 @@ main.grid .btn{min-height:2.9rem}
 @media(min-width:800px){.policy{grid-template-columns:15rem 1fr}.policy nav{position:sticky;top:2rem}}
 html{scroll-behavior:smooth}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.phone{transform:none}}
+
+/* chat screen */
+.app aside h1{font-size:1.9rem;color:var(--ink)}
+.app aside>header p{color:var(--muted);font-weight:500}
+.app aside .row{background:transparent;border-radius:var(--r-m);min-height:4.25rem;transform:none}
+.app aside .row:hover{background:var(--soft)}
+.app aside .row.current{background:var(--forest);box-shadow:none}
+.app aside nav{gap:.25rem;background:#0a120f}
+.app .tab{min-height:3.25rem;justify-content:center;border-radius:var(--r-m)}
+.app .tab.on{background:var(--forest);color:var(--mint)}
+.app section>header{gap:.75rem;padding-inline:1rem;box-shadow:0 8px 20px -18px #000;position:relative;z-index:2}
+.app section [aria-live="polite"]{padding-inline:max(.75rem,calc((100% - 48rem)/2))}
+.app .bubble{font-size:1rem;line-height:1.45;border-radius:.4rem 1.25rem 1.25rem .4rem;box-shadow:none}
+.app .bubble.first{border-top-left-radius:1.25rem}.app .bubble.last{border-bottom-left-radius:1.25rem}
+.app .bubble.own{background:var(--out);border-radius:1.25rem .4rem .4rem 1.25rem}
+.app .bubble.own.first{border-top-right-radius:1.25rem}.app .bubble.own.last{border-bottom-right-radius:1.25rem}
+.app .bubble footer{opacity:.65;font-variant-numeric:tabular-nums;margin-top:.15rem}
+.app section>form{gap:.5rem;padding-top:.6rem;padding-inline:max(.6rem,calc((100% - 48rem)/2));border-color:var(--line)}
+.app section>form .field{background:var(--soft);min-height:2.6rem;border-radius:1.3rem}
+.app section>form .btn{min-height:2.6rem}
+.dots{background:#18251f}
+.app .quote>span{background:var(--soft)}
+.doc{background:#0004;border-color:var(--line)}
+.focus{background:#030a07d9}
+.callscreen{background:radial-gradient(circle at 50% 40%,#0f5a41,transparent 60%),var(--char)}
+.app .card{min-height:3.5rem}
+@media(min-width:768px){
+.app aside{border-color:var(--line)}
+.app .details{left:auto;width:23rem;border-left:1px solid var(--line);box-shadow:-30px 0 50px -30px #000}
+}
