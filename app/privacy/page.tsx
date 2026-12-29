@@ -36,15 +36,18 @@ const sections: [string, string[]][] = [
   ["Changes", ["If this policy changes, we will update this page and its date."]],
 ];
 
+const slug = (t: string) => t.toLowerCase().replace(/[^a-z]+/g, "-");
+
 export default function Privacy() {
-  return <main className="mx-auto max-w-2xl px-4 py-8">
-    <article className="space-y-6 rounded-3xl border p-6" style={{ background: "#111830", borderColor: "#27315a", color: "#eef1ff" }}>
-      <Link href="/" className="text-sm underline">← Back to Alap</Link>
-      <header><h1 className="text-3xl font-extrabold">Privacy policy</h1>
-        <p className="mt-1 text-sm opacity-70">Last updated {UPDATED}. Alap is run by {OPERATOR}.</p></header>
-      {sections.map(([title, text]) => <section key={title} className="space-y-2">
-        <h2 className="text-lg font-bold accent">{title}</h2>{text.map(t => <p key={t} className="leading-relaxed">{t}</p>)}</section>)}
-      <section className="space-y-2"><h2 className="text-lg font-bold accent">Contact</h2>
+  return <main className="policy">
+    <nav aria-label="Contents"><Link href="/" className="accent font-bold">← Back to Alap</Link>
+      {[...sections.map(s => s[0]), "Contact"].map(t => <a key={t} href={"#" + slug(t)}>{t}</a>)}</nav>
+    <article>
+      <header><h1 className="text-4xl font-extrabold">Privacy policy</h1>
+        <p className="muted mt-2 text-sm">Last updated {UPDATED}. Alap is run by {OPERATOR}.</p></header>
+      {sections.map(([title, text]) => <section key={title} id={slug(title)}>
+        <h2 className="accent">{title}</h2>{text.map(t => <p key={t}>{t}</p>)}</section>)}
+      <section id="contact"><h2 className="accent">Contact</h2>
         <p>{CONTACT ? <>Email <a className="underline" href={"mailto:" + CONTACT}>{CONTACT}</a>, or use</> : "Use"} Help &amp; Feedback in your Profile.</p></section>
     </article>
   </main>;
