@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 type Look = { glow: string; out: string; wall: string };
-const base: Look = { glow: "#34d399", out: "#115e48", wall: "dots" };
-const presets: [string, string, string][] = [["Emerald", "#34d399", "#115e48"], ["Gold", "#e2b857", "#6e5520"], ["Crimson", "#ff7a6b", "#8f2f36"], ["Blue", "#5aa7ff", "#1d4a80"], ["Violet", "#b794ff", "#4c2f8f"], ["Rose", "#ff7eb6", "#8a2457"]];
-const read = (): Look => { try { return { ...base, ...JSON.parse(localStorage.getItem("look") ?? "{}") }; } catch { return base; } };
+const base: Look = { glow: "#93a5ff", out: "#3a46a0", wall: "dots" };
+const presets: [string, string, string][] = [["Indigo", "#93a5ff", "#3a46a0"], ["Gold", "#e2b857", "#6e5520"], ["Crimson", "#ff7a6b", "#8f2f36"], ["Blue", "#5aa7ff", "#1d4a80"], ["Violet", "#b794ff", "#4c2f8f"], ["Rose", "#ff7eb6", "#8a2457"]];
+const read = (): Look => { try { const l = { ...base, ...JSON.parse(localStorage.getItem("look") ?? "{}") }; return ["#34d399", "#2fbf9b"].includes(l.glow) ? { ...l, glow: base.glow, out: base.out } : l; } catch { return base; } };
 // dark text on light accents, white on dark ones
 const on = (hex: string) => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 140 ? "#14110a" : "#fff"; };
 export function applyLook(l = read()) {

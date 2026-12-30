@@ -96,7 +96,7 @@ export default function Auth() {
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={e => { const f = e.target.files?.[0]; if (f && f.size > 15728640) return setNote({ ok: false, t: "Choose a photo under 15 MB." }); setPhoto(f); }} /></label>}
           {mode === "signup" && <label className="block text-sm">Username
             <input className="field mt-1 text-base" value={name} onChange={e => setName(e.target.value.toLowerCase().replace(/\s/g, ""))} autoComplete="username" autoCapitalize="none" pattern="[a-z0-9_]{3,20}" required />
-            <span role="status" className={`mt-1 block ${free === false ? "text-rose-300" : free ? "text-teal-300" : "muted"}`}>{!valid ? "3 to 20 letters, numbers or underscores" : free === false ? "Taken, try another" : free ? "Available ✓" : "Checking…"}</span></label>}
+            <span role="status" className={`mt-1 block ${free === false ? "text-rose-300" : free ? "text-indigo-300" : "muted"}`}>{!valid ? "3 to 20 letters, numbers or underscores" : free === false ? "Taken, try another" : free ? "Available ✓" : "Checking…"}</span></label>}
           {mode === "signup" && <label className="block text-sm">Phone number (optional)
             <input className="field mt-1 text-base" type="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" pattern="[+0-9][0-9 \(\)\-]{9,19}" placeholder="01XXXXXXXXX" />
             <span className="muted mt-1 block">Friends who type this number can find you.</span></label>}
@@ -106,13 +106,13 @@ export default function Auth() {
             <div className="relative mt-1"><input id="pw" className="field pr-16 text-base" type={show ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} onKeyUp={e => setCaps(e.getModifierState("CapsLock"))} autoComplete={fresh ? "new-password" : "current-password"} minLength={fresh ? 8 : undefined} required />
               <button type="button" onClick={() => setShow(!show)} className="accent absolute inset-y-0 right-4 font-semibold">{show ? "Hide" : "Show"}</button></div>
             {caps && <p className="mt-1 text-amber-300">Caps Lock is on</p>}
-            {fresh && password && <><div className="mt-2 flex gap-1">{[1, 2, 3, 4].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= score ? ["bg-rose-400", "bg-amber-300", "bg-lime-300", "bg-teal-300"][score - 1] : "soft"}`} />)}</div>
+            {fresh && password && <><div className="mt-2 flex gap-1">{[1, 2, 3, 4].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= score ? ["bg-rose-400", "bg-amber-300", "bg-lime-300", "bg-indigo-300"][score - 1] : "soft"}`} />)}</div>
               <p className="muted mt-1">{password.length < 8 ? `${8 - password.length} more characters needed` : ["", "Fair", "Good", "Strong", "Very strong"][score]}</p></>}</div>}
           {mode === "signin" && <button type="button" onClick={() => go("forgot")} className="accent block text-sm underline">Forgot password?</button>}
           <button className="btn w-full py-3" disabled={busy}>{busy ? <><i className="spin" /> Please wait…</> : text[mode][2]}</button>
           {mode === "signup" && <p className="muted text-center text-xs">By creating an account you accept our <Link href="/privacy" className="underline">privacy policy</Link>.</p>}
           {mode === "signin" && <button type="button" className="chip w-full py-3 font-semibold" disabled={busy} onClick={passkey}>🔑 Sign in with fingerprint or face</button>}
-          {note && <p role="alert" className={`soft rounded-2xl p-3 text-sm ${note.ok ? "text-teal-300" : "text-rose-300"}`}>{note.t}</p>}
+          {note && <p role="alert" className={`soft rounded-2xl p-3 text-sm ${note.ok ? "text-indigo-300" : "text-rose-300"}`}>{note.t}</p>}
           {resend && <button type="button" onClick={again} className="accent text-sm underline">Resend confirmation email</button>}
           {(mode === "forgot" || mode === "reset") && <button type="button" onClick={() => go("signin")} className="block text-sm underline">Back to sign in</button>}
         </form>

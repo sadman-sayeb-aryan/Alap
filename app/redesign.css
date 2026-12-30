@@ -1,21 +1,21 @@
 /* Light mode and shared polish. Loaded last. */
 html{color-scheme:dark}
 html[data-mode=light]{color-scheme:light}
-html[data-mode=light] body,html[data-mode=light] body[data-theme]{--card:rgba(255,255,255,.92);--soft:rgba(16,60,45,.065);--line:rgba(16,60,45,.14);--ink:#10201a;--muted:#52685f;--surface:#fff;--forest:#d5f1e4;--mint:#0b3b2c;--char:#f3f8f5;background:radial-gradient(at 10% 0,color-mix(in srgb,var(--glow) 16%,transparent),transparent 50%),#f3f8f5;color:var(--ink)}
+html[data-mode=light] body,html[data-mode=light] body[data-theme]{--card:rgba(255,255,255,.92);--soft:rgba(19,24,57,.065);--line:rgba(19,24,57,.14);--ink:#11131f;--muted:#545666;--surface:#fff;--forest:#d7daef;--mint:#232a5c;--char:#f3f4f8;background:radial-gradient(at 10% 0,color-mix(in srgb,var(--glow) 16%,transparent),transparent 50%),#f3f4f8;color:var(--ink)}
 html[data-mode=light] :is(.panel,.details,.look-preview,.wall-tile i,.sheet.panel,.app aside nav,.app section>header,.app section>form,.app .glass){background:#fff}
-html[data-mode=light] [aria-live=polite].flex-1{background-color:#eaf2ee}
+html[data-mode=light] [aria-live=polite].flex-1{background-color:#ebecf1}
 html[data-mode=light] :is(.bubble.soft,.reacts,.dots){background:#fff;color:var(--ink)}
 html[data-mode=light] .app .bubble.own{background:color-mix(in srgb,var(--glow) 24%,#fff);color:var(--ink)}
 html[data-mode=light] :is(.field,main.grid .field){background:#fff;color:var(--ink)}
 html[data-mode=light] .app section>form .field{background:var(--soft)}
 html[data-mode=light] .accent{color:color-mix(in srgb,var(--brand) 52%,#000)}
 html[data-mode=light] .doc{background:var(--soft)}
-html[data-mode=light] :is(.glass,.sheet.panel){box-shadow:0 20px 50px -34px #0b3b2c66}
+html[data-mode=light] :is(.glass,.sheet.panel){box-shadow:0 20px 50px -34px #232a5c66}
 html[data-mode=light] :is(.text-rose-300){color:#be123c}
-html[data-mode=light] :is(.text-teal-300){color:#0f766e}
+html[data-mode=light] :is(.text-indigo-300){color:#4a55b8}
 html[data-mode=light] :is(.text-amber-300){color:#92400e}
 /* calls, focus mode and the phone preview stay dark in both modes */
-html[data-mode=light] :is(.callscreen,.focus,.phone){--ink:#effaf5;--muted:#9fb8ae;--soft:rgba(201,247,224,.12);--line:rgba(201,247,224,.18);--char:#0c1311;color:var(--ink);color-scheme:dark}
+html[data-mode=light] :is(.callscreen,.focus,.phone){--ink:#f0f1f9;--muted:#a1a4b6;--soft:rgba(204,210,244,.12);--line:rgba(204,210,244,.18);--char:#0d0d12;color:var(--ink);color-scheme:dark}
 
 /* polish */
 .btn,.chip,.icon,.field,.row,.tab{transition:background-color .18s,border-color .18s,box-shadow .18s,filter .18s,transform .18s}

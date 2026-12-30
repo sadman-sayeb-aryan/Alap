@@ -29,11 +29,11 @@ function World() {
   });
   return <>
     <group ref={g}>
-      <group position={[-4.3, 1.8, -1]} userData={{ y: 1.8 }}><Bubble c="#2fbf9b" /></group>
+      <group position={[-4.3, 1.8, -1]} userData={{ y: 1.8 }}><Bubble c="#93a5ff" /></group>
       <group position={[4.4, -1.7, -1]} userData={{ y: -1.7 }} scale={.8}><Bubble c="#5b6b82" /></group>
       <mesh position={[3.8, 2.4, -3]} userData={{ y: 2.4 }}><torusKnotGeometry args={[.8, .26, 128, 20]} /><Mat c="#3b4a61" /></mesh>
-      <mesh position={[-3.6, -2.4, -2]} userData={{ y: -2.4 }}><torusGeometry args={[1, .32, 24, 64]} /><Mat c="#247a66" /></mesh>
-      <mesh position={[0, 2.8, -5]} userData={{ y: 2.8 }}><icosahedronGeometry args={[1.3, 0]} /><Mat c="#2fbf9b" wire /></mesh>
+      <mesh position={[-3.6, -2.4, -2]} userData={{ y: -2.4 }}><torusGeometry args={[1, .32, 24, 64]} /><Mat c="#2a3474" /></mesh>
+      <mesh position={[0, 2.8, -5]} userData={{ y: 2.8 }}><icosahedronGeometry args={[1.3, 0]} /><Mat c="#93a5ff" wire /></mesh>
     </group>
     <points ref={stars}><bufferGeometry><bufferAttribute attach="attributes-position" args={[dots, 3]} /></bufferGeometry><pointsMaterial size={.035} color="#8fa3bd" /></points>
   </>;
@@ -42,6 +42,6 @@ export default function Scene({ dim }: { dim: boolean }) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   return <div aria-hidden className={`pointer-events-none fixed inset-0 -z-10 ${dim ? "opacity-50" : "opacity-90"}`}>
     <Canvas dpr={[1, 1.5]} frameloop={still ? "demand" : "always"} camera={{ position: [0, 0, 7] }}>
-      <ambientLight intensity={.7} /><pointLight position={[3, 3, 4]} intensity={60} color="#dff7ef" /><pointLight position={[-5, -2, 3]} intensity={40} color="#7c9cff" /><World />
+      <ambientLight intensity={.7} /><pointLight position={[3, 3, 4]} intensity={60} color="#e1e4f5" /><pointLight position={[-5, -2, 3]} intensity={40} color="#7c9cff" /><World />
     </Canvas></div>;
 }
