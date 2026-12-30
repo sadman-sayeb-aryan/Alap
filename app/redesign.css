@@ -26,3 +26,22 @@ html[data-mode=light] :is(.callscreen,.focus,.phone){--ink:#effaf5;--muted:#9fb8
 .lp p{text-wrap:pretty}
 .app aside .row.current{box-shadow:inset 3px 0 0 var(--brand)}
 @media(prefers-reduced-motion:reduce){.btn,.chip,.icon,.field,.row,.tab{transition:none}}
+
+/* Chat workspace */
+.app section>header{min-height:4.25rem}
+.app section>form{margin:0 max(.6rem,calc((100% - 50rem)/2)) .6rem;padding:.45rem;border:1px solid var(--line);border-radius:1.6rem;box-shadow:0 12px 30px -20px #000a}
+.app section>form:focus-within{border-color:color-mix(in srgb,var(--brand) 55%,transparent)}
+.app section>form .field{background:transparent;border-color:transparent;box-shadow:none}
+.app .bubble{padding-block:.55rem}
+.app .bubble:not(.own){border:1px solid var(--line)}
+.app aside .row{min-height:4.5rem}
+.app aside .badge{min-width:1.35rem;font-weight:700;font-variant-numeric:tabular-nums}
+.jump{display:flex;align-items:center;gap:.75rem;width:100%;padding:.75rem 1rem;border:1px solid var(--line);border-radius:1rem;text-align:left}
+.jump:hover{background:var(--soft)}
+@media(min-width:768px){
+.app{gap:0!important}
+.app>aside{width:26rem;padding-left:5.5rem;border-radius:1.4rem 0 0 1.4rem}
+.app>section{border-radius:0 1.4rem 1.4rem 0;border-left-width:0}
+.app aside>nav{position:absolute;inset:0 auto 0 0;width:4.5rem;margin:0;display:flex;flex-direction:column;justify-content:flex-start;gap:.4rem;padding:1rem .4rem;border-top:0;border-right:1px solid var(--line);border-radius:1.4rem 0 0 1.4rem}
+.app aside>nav .tab:last-child{margin-top:auto}
+}
