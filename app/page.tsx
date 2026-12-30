@@ -27,7 +27,7 @@ function tilt(e: React.PointerEvent<HTMLDivElement>) {
 export default function Home() {
   return <main className="lp">
     <Resume />
-    <header className="lp-nav"><b>Alap <span className="accent">আলাপ</span></b><a className="hide" href="#features">Features</a><a className="hide" href="#why">Why Alap</a><a className="hide" href="#faq">FAQ</a><Link href="/auth" className="btn">Sign in</Link></header>
+    <header className="lp-nav"><b><img src="/Alap/icon-192.png" alt="" className="logo" />Alap <span className="accent">আলাপ</span></b><a className="hide" href="#features">Features</a><a className="hide" href="#why">Why Alap</a><a className="hide" href="#faq">FAQ</a><Link href="/auth" className="btn">Sign in</Link></header>
     <section className="lp-hero">
       <div><h1>Good talk starts here.</h1>
         <p className="accent mt-4 text-xl font-bold" lang="bn">নতুন আলাপ শুরু হোক</p>

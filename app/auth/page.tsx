@@ -77,7 +77,7 @@ export default function Auth() {
   return <main className="grid min-h-dvh place-items-center p-4">
     <div className="glass grid w-full max-w-4xl overflow-hidden md:grid-cols-2">
       <aside aria-hidden className="mine hidden flex-col justify-between gap-10 p-10 md:flex">
-        <p className="text-3xl font-extrabold">Alap · আলাপ</p>
+        <p className="text-3xl font-extrabold"><img src="/Alap/icon-192.png" alt="" className="logo" />Alap · আলাপ</p>
         <div className="space-y-4 text-lg">
           <p className="float w-fit rounded-3xl rounded-bl-sm bg-white/20 px-5 py-3">কেমন আছো? 👋</p>
           <p className="float ml-auto w-fit rounded-3xl rounded-br-sm bg-white px-5 py-3 text-neutral-900 [animation-delay:1.5s]">Great, now that you’re here!</p></div>

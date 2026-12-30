@@ -45,3 +45,17 @@ html[data-mode=light] :is(.callscreen,.focus,.phone){--ink:#f0f1f9;--muted:#a1a4
 .app aside>nav{position:absolute;inset:0 auto 0 0;width:4.5rem;margin:0;display:flex;flex-direction:column;justify-content:flex-start;gap:.4rem;padding:1rem .4rem;border-top:0;border-right:1px solid var(--line);border-radius:1.4rem 0 0 1.4rem}
 .app aside>nav .tab:last-child{margin-top:auto}
 }
+
+/* Logo */
+.logo{display:inline-block;width:1.9em;height:1.9em;vertical-align:middle;margin-right:.45em}
+
+/* Buttons */
+.btn,.chip,.icon,.tab,.round,.jump{transition:translate .2s var(--ease),scale .12s var(--ease),box-shadow .2s,filter .2s,background-color .2s,color .2s,border-color .2s}
+.btn,.chip.mine{background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 86%,#fff),var(--brand));box-shadow:inset 0 1px 0 #ffffff55,0 2px 6px -2px #0006}
+.btn:hover,.chip.mine:hover{filter:brightness(1.06);box-shadow:inset 0 1px 0 #ffffff66,0 10px 22px -10px var(--brand)}
+@media(hover:hover){.btn:hover:not(:disabled),.chip:hover,.icon:hover,.round:hover,.jump:hover{translate:0 -2px}.tab:hover{background:var(--soft)}}
+.btn:active:not(:disabled),.chip:active,.icon:active,.round:active,.tab:active,.jump:active{translate:0 0;scale:.95}
+.btn:disabled{opacity:.55;box-shadow:none;filter:saturate(.6)}
+.tab svg{transition:scale .25s cubic-bezier(.3,1.6,.5,1)}
+.tab.on svg{scale:1.15}
+@media(prefers-reduced-motion:reduce){.btn,.chip,.icon,.tab,.round,.jump,.tab svg{transition:none;translate:none!important;scale:none!important}}
