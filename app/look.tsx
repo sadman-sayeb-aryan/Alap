@@ -10,11 +10,18 @@ export function applyLook(l = read()) {
   const b = document.body; delete b.dataset.theme; b.dataset.wall = l.wall;
   for (const [k, v] of [["--glow", l.glow], ["--brand", l.glow], ["--on", on(l.glow)], ["--out", l.out]]) b.style.setProperty(k, v);
 }
+function applyMode(m: string) {
+  document.documentElement.dataset.mode = m === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : m;
+}
 export function ThemePicker() {
+  const [mode, setMode] = useState("system");
+  useEffect(() => { try { setMode(localStorage.getItem("mode") ?? "system"); } catch {} }, []);
+  const pick = (m: string) => { setMode(m); applyMode(m); try { localStorage.setItem("mode", m); } catch {} };
   const [l, set] = useState(base);
   useEffect(() => set(read()), []);
   const save = (change: Partial<Look>) => { const next = { ...l, ...change }; set(next); applyLook(next); try { localStorage.setItem("look", JSON.stringify(next)); } catch {} };
   return <div className="card flex-col !items-stretch text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">Appearance<span className="flex gap-1">{["system", "light", "dark"].map(m => <button key={m} type="button" className={`chip capitalize ${mode === m ? "mine" : ""}`} aria-pressed={mode === m} onClick={() => pick(m)}>{m}</button>)}</span></div>
     <div className="flex flex-wrap justify-between gap-2">{presets.map(([name, glow, out]) => <button key={name} type="button" aria-label={name + " theme"} aria-pressed={l.glow === glow && l.out === out} onClick={() => save({ glow, out })} className="swatch" style={{ background: `linear-gradient(135deg,${glow} 50%,${out} 50%)` }} />)}</div>
     <label className="flex items-center justify-between">Accent colour<input type="color" className="picker" value={l.glow} onChange={e => save({ glow: e.target.value })} /></label>
     <label className="flex items-center justify-between">My message colour<input type="color" className="picker" value={l.out} onChange={e => save({ out: e.target.value })} /></label>
