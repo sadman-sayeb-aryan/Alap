@@ -77,14 +77,23 @@ export default function Call({ me, myName }: { me: string; myName: string }) {
   useEffect(() => {
     if (!me) return;
     const ch = db.channel("call:" + me, { config: { private: true } });
-    ch.on("broadcast", { event: "sig" }, ({ payload }) => {
-      const s = payload as Sig, c = cur.current;
+    ch.on("broadcast", { event: "sig" }, async ({ payload }) => {
+      const s = payload as Sig;
       if (s.kind === "offer") {
+        if (cur.current?.id === s.call) return;
+        // trust the database, not the sender: only a real call to me can ring
+        const row = (await db.from("calls").select("caller,sdp,status").eq("id", s.call).eq("callee", me).maybeSingle()).data;
+        if (!row || row.status !== "ringing") return;
+        const who = (await db.from("profiles").select("username,display_name").eq("id", row.caller).single()).data;
+        const c = cur.current;
         if (c?.id === s.call) return;
-        if (c && c.phase !== "over") { signal(s.from, msg("end", s.call, { why: "Busy on another call" })); mark(s.call, "declined"); }
-        else set({ id: s.call, peer: s.from, name: s.name, phase: "ringing", offer: s.sdp });
-      } else if (c?.id !== s.call) return;
-      else if (s.kind === "end") handlers.current.finish(s.why ?? "Call ended", false);
+        if (c && c.phase !== "over") { signal(row.caller, msg("end", s.call, { why: "Busy on another call" })); mark(s.call, "declined"); }
+        else set({ id: s.call, peer: row.caller, name: who?.display_name || who?.username || "Alap", phase: "ringing", offer: row.sdp });
+        return;
+      }
+      const c = cur.current;
+      if (c?.id !== s.call) return;
+      if (s.kind === "end") handlers.current.finish(s.why ?? "Call ended", false);
       else if (c.phase === "calling") { set({ ...c, phase: "connecting" }); pc.current?.setRemoteDescription({ type: "answer", sdp: s.sdp }); }
     });
     db.realtime.setAuth().then(() => ch.subscribe());
