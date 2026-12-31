@@ -1,5 +1,5 @@
 # Alap
-1. Create a Supabase project. In the SQL Editor, run `supabase.sql`, `upgrade.sql`, `upgrade2.sql`, `upgrade3.sql`, then `upgrade4.sql` to `upgrade16.sql` (there is no `upgrade7.sql` here), once each, in number order.
+1. Create a Supabase project. In the SQL Editor, run `supabase.sql`, `upgrade.sql`, `upgrade2.sql`, `upgrade3.sql`, then `upgrade4.sql` to `upgrade17.sql` (there is no `upgrade7.sql` here), once each, in number order.
 2. Authentication > URL Configuration: set Site URL to `http://localhost:3000` and add `http://localhost:3000/**` to redirect URLs.
 3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.
 4. `npm install && npm run dev`
