@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#FDE8EA">
+<title>Blood banks | LifeLink BD</title><link rel="preconnect" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://yjvheupupqnjxohpzpdy.supabase.co" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><link rel="stylesheet" href="style.css?v=9"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="ui.css?v=3"><link rel="stylesheet" href="brand.css?v=6"><script src="theme.js?v=2"></script><style>
+#banks{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin:14px 0}
+.bank{--c:#6A3FB5;display:flex;flex-direction:column;gap:10px;border:2px solid var(--c);border-radius:16px;overflow:hidden;padding:0 14px 14px;background:color-mix(in srgb,var(--c) 9%,transparent)}
+.bank.rc{--c:#C62828}.bank.hos{--c:#1565C0}.bank.vol{--c:#00796B}
+.bank header{margin:0 -14px;padding:12px 14px;background:var(--c);color:#fff;display:block}
+.bank header b{display:block;color:#fff!important;font-size:17px;line-height:1.35}.bank header span{font-size:13px}
+.bank p{margin:0}.bank small{display:block}.bank small a{font-weight:700}
+.call{display:block;text-align:center;background:#C62828;color:#fff;border-radius:10px;padding:12px;font-weight:700;text-decoration:none}
+.bank .call{background:#1B7F3B;font-size:19px;margin-top:auto}
+.row{display:flex;gap:8px}.row>*{flex:1;margin:0;text-align:center;border:2px solid var(--c);border-radius:10px;padding:8px;font:inherit;font-weight:700;background:transparent;color:inherit;text-decoration:none;cursor:pointer}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#chips button{--c:#444;width:auto;margin:0;border:2px solid var(--c);border-radius:99px;padding:8px 14px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+#chips button[aria-pressed=true]{background:var(--c);color:#fff}
+main>button,main>.call{display:block;width:100%;box-sizing:border-box;margin:0 0 10px!important}
+main>.call{background:#1565C0}
+#bq{width:100%;box-sizing:border-box;border:2px solid #C62828;border-radius:12px;padding:12px}
+</style><link rel="stylesheet" href="motion.css?v=4"><link rel="stylesheet" href="fix.css?v=2"></head>
+<body><header class="w"><b>LifeLink BD</b><nav><a href="index.html" data-bn="হোম">Home</a><a href="request.html" data-bn="রক্ত খুঁজুন">Find blood</a><a href="donor.html" data-bn="রক্তদাতা হোন">Become a donor</a><a href="activity.html" data-bn="আমার কার্যক্রম">My activity</a><a href="account.html" data-bn="লগইন">Sign in</a><a href="about.html" data-bn="পরিচিতি">About</a><a href="contact.html" data-bn="যোগাযোগ">Contact</a></nav><a href="search.html" style="font-weight:600;font-size:14px">Search</a><button class="alt" id="lang">বাংলা</button></header>
+<div class="banner"><div class="w"><h1 data-bn="ঢাকার ব্লাড ব্যাংক">Blood banks in Dhaka</h1><p data-bn="ফোন নম্বর ও যাওয়ার পথ।">Phone numbers and directions.</p></div></div>
+<main class="w"><p data-bn="রওনা দেওয়ার আগে ফোন করে রক্ত আছে কি না জেনে নিন।">Call before you travel to confirm blood is available.</p><input id="bq" type="search" aria-label="Search blood banks"><div id="banks"></div></main>
+<footer class="w"><p data-bn="রক্তদানের যোগ্যতা ও ক্রসম্যাচ হাসপাতাল নির্ধারণ করবে। এই প্ল্যাটফর্ম জরুরি চিকিৎসা সেবার বিকল্প নয়।">The hospital decides donor eligibility and does crossmatching. This platform does not replace emergency medical services.</p><a href="privacy.html" data-bn="গোপনীয়তা নীতি">Privacy Policy</a> · <a href="terms.html" data-bn="ব্যবহারের শর্ত">Terms</a> · <a href="about.html" data-bn="পরিচিতি">About</a> · <a href="contact.html" data-bn="যোগাযোগ">Contact</a></footer>
+<nav class="tabs"><a href="index.html" data-bn="হোম">Home</a><a href="request.html" data-bn="রক্ত খুঁজুন">Find blood</a><a href="donor.html" data-bn="রক্তদান">Donate</a><a href="activity.html" data-bn="কার্যক্রম">Activity</a><a href="account.html" data-bn="অ্যাকাউন্ট">Account</a></nav>
+<div id="msg" role="status"></div>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script defer src="madaripur.js?v=1"></script><script defer src="app.js?v=9"></script><script defer src="extra.js?v=7"></script><script defer src="ui.js?v=33"></script><script defer src="p2.js?v=6"></script><script defer src="p3.js?v=5"></script><script defer src="shell.js?v=4"></script><script defer src="profile.js?v=1"></script><script defer src="upgrade.js?v=2"></script><script defer src="assistant.js?v=7"></script><script defer src="care.js?v=4"></script><script defer src="banks.js?v=10"></script><script defer src="motion.js?v=1"></script></body></html>

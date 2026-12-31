@@ -1,0 +1,24 @@
+/* Shared alignment and spacing. Loaded last on every page. */
+header.w,footer.w{padding-inline:max(22px,calc((100% - 1076px)/2))}
+.banner,[data-page=activity] .banner{width:100%;max-width:1120px;margin:0 auto;padding:32px 0;border-radius:0 0 32px 32px}
+.banner h1,[data-page=activity] .banner h1{font-size:clamp(28px,4vw,40px);line-height:1.15;margin:0}
+.banner p,[data-page=activity] .banner p{display:block;margin:10px 0 0}
+main.w,body.dash main{max-width:1120px}
+@media(min-width:761px){body.dash main.w{padding-inline:22px}}
+[data-page=privacy] main,[data-page=terms] main,[data-page=about] main{max-width:1120px}
+:is([data-page=privacy],[data-page=terms],[data-page=about]) main>*{max-width:760px}
+.side{margin-top:36px}
+label.check{display:flex;align-items:center;gap:10px}
+.fbar span{white-space:nowrap;text-align:center}
+.h-hero+* .btn,.h .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center}
+[data-page=search] main section{padding-top:24px}
+@media(max-width:760px){
+ header.w,footer.w,.w,.banner>.w{padding-inline:16px}
+ .banner,[data-page=activity] .banner{padding:22px 0;border-radius:0 0 24px 24px}
+ .side{margin-top:0}
+ [data-page=search] main section{grid-template-columns:minmax(0,1fr)}
+ .fbar span{font-size:12px}
+ .h a.btn[href="tel:999"],.h a.btn[href="blood-banks.html"]{flex:1 1 0;white-space:nowrap;min-height:48px}
+}
+.panel a.btn[href^="mailto:"]{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+#acc .photo input{width:1px!important;height:1px!important;min-height:0!important;padding:0!important;border:0!important}

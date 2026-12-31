@@ -1,0 +1,47 @@
+:root{--bg:#f6f4f5;--card:#fff;--ink:#1d1215;--mute:#6f6368;--line:#e9e2e4;--red:#c3142d;--soft:#fde8ea;--side:#2a0a12;--ok:#137a4b;--warn:#a85b00;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#120d0f;--card:#1d1518;--ink:#f6eef0;--mute:#b7a8ad;--line:#35262b;--red:#e0344c;--soft:#3a1820;--side:#0c0709;--ok:#4fd39a;--warn:#ffb457;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Hind Siliguri",sans-serif}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer}
+button:hover{border-color:var(--red)}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--red);border-color:var(--red);color:#fff}button.danger{color:var(--red)}
+input,select,textarea{width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--red)}
+a{color:var(--red)}h1{margin:0;font-size:22px}h2{margin:24px 0 8px;font-size:17px}
+.gone,.lock{max-width:380px;margin:18vh auto;padding:28px 20px;text-align:center}
+.gone b{display:block;font-size:64px;color:var(--mute)}
+.lock{background:var(--card);border:1px solid var(--line);border-radius:20px}.lock input,.lock button{margin-top:10px;width:100%}.lock input{text-align:center;letter-spacing:.4em}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);color:#fff;padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+aside .logo{display:block;padding:4px 10px 16px;font-weight:800;font-size:17px}
+aside nav{display:flex;flex-direction:column;gap:2px}
+aside button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;background:none;border:0;color:#e9d9dd;text-align:left;white-space:nowrap}
+aside button:hover{background:#ffffff14}aside button[aria-current]{background:var(--red);color:#fff}
+aside i{font-style:normal;font-size:12px;padding:0 7px;border-radius:99px;background:#fff;color:#8f1025}
+main{padding:20px;max-width:1000px;width:100%}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.stat{display:block;text-align:left;height:auto;padding:14px}.stat b{display:block;font-size:30px;line-height:1.1}.stat span{color:var(--mute);font-size:13px;font-weight:500}
+.stat.alert b{color:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+.card p{margin:4px 0;white-space:pre-wrap}.sub{color:var(--mute);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.tag{display:inline-block;padding:1px 9px;margin-right:4px;border-radius:99px;font-size:12px;font-weight:700;background:var(--soft);color:var(--red)}
+.tag.ok{background:#1688531f;color:var(--ok)}.tag.warn{background:#c873001f;color:var(--warn)}
+.chart{display:flex;align-items:flex-end;gap:8px;height:150px}.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:12px;color:var(--mute)}
+.chart i{display:block;width:100%;max-width:44px;border-radius:6px 6px 2px 2px;background:var(--red);min-height:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+label.f{display:block;font-size:13px;color:var(--mute)}label.c{display:flex;align-items:center;gap:8px}
+img.face{width:84px;height:84px;border-radius:50%;object-fit:cover}
+img.qr{display:block;width:200px;height:200px;background:#fff;padding:8px;border-radius:12px;margin:10px 0}
+code{overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:5;max-width:90vw;padding:10px 18px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:600}
+#toast:empty{display:none}
+@media(max-width:760px){
+ .app{display:block}
+ aside{height:auto;padding:8px;z-index:4}aside .logo{padding:2px 8px 6px}
+ aside nav{flex-direction:row;overflow-x:auto;scrollbar-width:none}aside button{width:auto}
+ main{padding:14px}
+}
