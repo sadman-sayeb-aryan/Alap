@@ -1,4 +1,5 @@
 "use client";
+import AdminLink from "../admin/AdminLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
@@ -522,6 +523,7 @@ export default function Chat() {
         <Help />
         <a href="/Alap/privacy/" className="card w-full justify-between text-sm">Privacy policy <span className="muted">›</span></a>
         <h3 className="group-title">Account</h3>
+        <AdminLink />
         <button className="card w-full justify-between text-sm" onClick={() => { location.href = "/Alap/auth/?mode=reset"; }}>Change password <span className="muted">›</span></button>
         <button type="button" className="logout" disabled={leaving} onClick={logout}>{leaving ? <><i className="spin" /> Logging out…</> : <><Icon n="exit" /> Log out</>}</button>
       </div> : picking ? <form className="pop flex min-h-0 flex-1 flex-col gap-2" onSubmit={e => { e.preventDefault(); start(picked, String(new FormData(e.currentTarget).get("title"))); }}>

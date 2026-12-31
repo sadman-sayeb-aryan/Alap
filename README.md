@@ -1,5 +1,5 @@
 # Alap
-1. Create a Supabase project. In the SQL Editor, run `supabase.sql`, `upgrade.sql`, `upgrade2.sql`, `upgrade3.sql`, once each, in that order.
+1. Create a Supabase project. In the SQL Editor, run `supabase.sql`, `upgrade.sql`, `upgrade2.sql`, `upgrade3.sql`, then `upgrade4.sql` to `upgrade16.sql` (there is no `upgrade7.sql` here), once each, in number order.
 2. Authentication > URL Configuration: set Site URL to `http://localhost:3000` and add `http://localhost:3000/**` to redirect URLs.
 3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.
 4. `npm install && npm run dev`
@@ -14,3 +14,9 @@ Already set up? Run only the scripts you haven't run yet. In Realtime settings, 
 4. `npx supabase functions deploy push --no-verify-jwt`
 5. Dashboard > Database > Webhooks: on `messages` INSERT, POST to the `push` function URL with the HTTP header `x-push-secret: <same random text>`.
 6. In the app, open your profile and choose "Turn on notifications". On iPhone, add Alap to the Home Screen first.
+
+## Database
+Fresh project: run `supabase/setup.sql` once (all the scripts in order).
+
+## Admin panel
+`/Alap/admin/`, only for the confirmed account set in `upgrade16.sql`.
