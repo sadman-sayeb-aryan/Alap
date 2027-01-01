@@ -61,3 +61,30 @@ body,.field,.btn,.chip{font-family:"Bricolage Grotesque","Hind Siliguri",system-
 .stat{padding:1.1rem;border-radius:1.2rem;border:1px solid var(--line);background:var(--soft);animation:rise .4s ease-out backwards}
 .stat b{display:block;font-size:2.2rem;color:var(--brand)}
 @media(prefers-reduced-motion:reduce){.skeleton,.stat{animation:none}}
+
+/* chat workspace */
+.app section>header,.app section>form{background:#101714f2}
+.app aside>nav{background:#0b100e}
+.bubble.soft,.reacts{background:#18221e}
+.app aside h1{color:var(--brand);letter-spacing:-.03em}
+.app aside .row{padding-block:.65rem;animation:rise .35s ease-out backwards;transition:background .2s,transform .2s}
+.app aside .row.current{background:var(--forest);box-shadow:inset 3px 0 0 var(--brand)}
+.app aside .badge{background:var(--brand);color:var(--on)}
+.app aside .field{border-radius:999px;border-color:transparent;background:var(--soft)}
+.app aside .field:focus{border-color:var(--brand)}
+.app .tab{position:relative;transition:background .2s,color .2s}
+.app .tab.on{background:var(--forest);color:var(--brand)}
+.app section [aria-live=polite]{background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:22px 22px;scroll-behavior:auto}
+.app .bubble{max-width:min(85%,34rem);padding-inline:.9rem;transition:filter .15s}
+.app .bubble:hover{filter:brightness(1.08)}
+.app .quote>span{border-left:3px solid var(--brand)}
+.app .doc{border:1px solid var(--line);border-radius:1rem}
+.reacts span{display:inline-block;animation:rise .25s cubic-bezier(.3,1.8,.5,1) backwards}
+.app section>form:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
+.app section>form .btn{border-radius:50%;min-width:2.75rem;height:2.75rem;display:grid;place-items:center}
+.empty-orb{width:7rem;height:7rem;margin:0 auto 1.2rem;display:grid;place-items:center;border-radius:2.2rem 2.2rem 2.2rem .6rem;background:linear-gradient(135deg,var(--glow),var(--glow2));color:var(--on);font-size:2.6rem;animation:float 5s ease-in-out infinite}
+/* calls */
+.callscreen{background:radial-gradient(at 50% 20%,#14503c,#07100d 70%)}
+.callscreen .avatar{box-shadow:0 0 0 .7rem #34d39922,0 0 0 1.6rem #34d39911}
+@media(max-width:767px){.app .bubble{max-width:90%}.app aside>nav{background:var(--surface)}.app section>form .icon{width:2.25rem;height:2.25rem}}
+@media(prefers-reduced-motion:reduce){.app aside .row,.reacts span,.empty-orb{animation:none}}
