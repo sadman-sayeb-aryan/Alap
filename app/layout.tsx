@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./alap.css";
 import "./redesign.css";
+import "./aurora.css";
 import Bg from "./Bg";
 import Mobile from "./Mobile";
 import Splash from "./Splash";

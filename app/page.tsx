@@ -16,32 +16,29 @@ const faq = [
   ["Are there ads or trackers?", "No. Alap has no advertising or analytics trackers, and your data isn’t sold."],
 ];
 
-// the phone follows the pointer; touch screens keep the resting angle
-function tilt(e: React.PointerEvent<HTMLDivElement>) {
-  if (e.pointerType !== "mouse") return;
-  const r = e.currentTarget.getBoundingClientRect(), s = e.currentTarget.style;
-  s.setProperty("--ry", ((e.clientX - r.left) / r.width - .5) * 30 + "deg");
-  s.setProperty("--rx", (.5 - (e.clientY - r.top) / r.height) * 20 + "deg");
+// cards light up where the pointer is
+function glow(e: React.PointerEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--x", e.clientX - r.left + "px");
+  e.currentTarget.style.setProperty("--y", e.clientY - r.top + "px");
 }
 
 export default function Home() {
-  return <main className="lp">
+  return <main className="nx">
     <Resume />
-    <header className="lp-nav"><b><img src="/Alap/icon-192.png" alt="" className="logo" />Alap <span className="accent">আলাপ</span></b><a className="hide" href="#features">Features</a><a className="hide" href="#why">Why Alap</a><a className="hide" href="#faq">FAQ</a><Link href="/auth" className="btn">Sign in</Link></header>
-    <section className="lp-hero">
-      <div><h1>Good talk starts here.</h1>
-        <p className="accent mt-4 text-xl font-bold" lang="bn">নতুন আলাপ শুরু হোক</p>
-        <p className="muted mt-4 max-w-md text-lg">Private and group chats that update live, with voice, photos and files.</p>
-        <div className="mt-8 flex flex-wrap gap-3"><Link className="btn !px-7 !py-3" href="/auth?mode=signup">Create account</Link><a className="chip px-7 py-3" href="#features">See what it does</a></div></div>
-      <div className="stage" aria-hidden="true"><div className="phone" onPointerMove={tilt}>
-        <p className="say" lang="bn">আজ বিকেলে চা?</p>
-        <p className="say me">Yes! Usual place at 5?</p>
-        <p className="say">Perfect. See you ☕</p>
-      </div></div>
+    <header className="nx-nav"><b><img src="/Alap/icon-192.png" alt="" />Alap <span className="accent">আলাপ</span></b><a href="#features">Features</a><a href="#faq">FAQ</a><Link href="/auth" className="btn">Sign in</Link></header>
+    <section className="nx-hero">
+      <p className="nx-tag" lang="bn">নতুন আলাপ শুরু হোক</p>
+      <h1>Good talk <em>starts here.</em></h1>
+      <p className="muted">Private and group chats that update live, with voice, photos and files.</p>
+      <div className="nx-cta"><Link className="btn" href="/auth?mode=signup">Create account</Link><a className="chip" href="#features">See what it does</a></div>
+      <div className="nx-chat" aria-hidden="true">
+        <p lang="bn">আজ বিকেলে চা?</p><p className="me">Yes! Usual place at 5?</p><p>Perfect. See you ☕</p><p className="me">On my way 🚲</p>
+      </div>
     </section>
-    <section id="features"><h2>Everything in one conversation</h2><div className="lp-list">{features.map(([t, d]) => <div key={t}><h3>{t}</h3><p className="muted">{d}</p></div>)}</div></section>
-    <section id="why"><h2>Why Alap</h2><p className="muted max-w-2xl text-lg">It’s built around your friends and your chats. No ads, no analytics trackers, and you can change the colours and wallpaper to suit you.</p></section>
-    <section id="faq"><h2>Questions</h2>{faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
+    <section id="features"><h2>Everything in one conversation</h2><div className="nx-grid">{features.map(([t, d]) => <article key={t} onPointerMove={glow}><h3>{t}</h3><p className="muted">{d}</p></article>)}
+      <article onPointerMove={glow}><h3>Your look</h3><p className="muted">Change colours and wallpaper to suit you. No ads, no analytics trackers.</p></article></div></section>
+    <section id="faq"><h2>Questions</h2>{faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p className="muted">{a}</p></details>)}</section>
     <footer><span>Alap <span lang="bn">আলাপ</span></span><Link href="/privacy">Privacy policy</Link><Link href="/auth">Sign in</Link></footer>
   </main>;
 }

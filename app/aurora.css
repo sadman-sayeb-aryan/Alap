@@ -1,0 +1,48 @@
+/* Aurora design, loaded last. Colours follow the chosen theme. */
+.aurora{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.aurora i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;opacity:.32;background:radial-gradient(closest-side,var(--brand),transparent);animation:drift 22s ease-in-out infinite alternate;will-change:transform}
+.aurora i:nth-child(1){top:-25vmax;left:-15vmax}
+.aurora i:nth-child(2){top:10vh;right:-30vmax;background:radial-gradient(closest-side,#8b5cf6,transparent);animation-duration:28s}
+.aurora i:nth-child(3){bottom:-35vmax;left:20vw;background:radial-gradient(closest-side,#22d3ee,transparent);animation-duration:34s}
+@keyframes drift{to{transform:translate(12vmax,8vmax) scale(1.25)}}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}}
+@keyframes shine{to{background-position:200% 0}}
+
+/* shared pieces: auth, chat, admin, privacy */
+.glass,.sheet.panel{border-radius:1.8rem;border:1px solid var(--line);backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 30px 80px -35px #000c,inset 0 1px #ffffff1f;animation:rise .5s ease-out backwards}
+.btn{border-radius:999px;background:linear-gradient(120deg,var(--brand),#8b5cf6,var(--brand));background-size:200% 100%;color:#fff;box-shadow:0 10px 30px -10px var(--brand);animation:shine 6s linear infinite}
+.btn:hover{transform:translateY(-2px)}
+.field{border-radius:1rem}
+.card,.soft.rounded-xl{border-radius:1.2rem;border:1px solid var(--line);transition:transform .2s,border-color .2s}
+.card:hover,.soft.rounded-xl:hover{transform:translateY(-2px);border-color:var(--brand)}
+.app .row{border-radius:1.1rem;margin-block:.15rem}
+.app .row:hover{transform:translateX(4px)}
+.app .row.current{background:linear-gradient(90deg,color-mix(in srgb,var(--brand) 28%,transparent),transparent)}
+.bubble{border-radius:1.35rem;animation:rise .3s ease-out backwards}
+.app .bubble.own{box-shadow:0 10px 24px -16px var(--brand)}
+.avatar{background:linear-gradient(135deg,var(--brand),#8b5cf6 55%,#22d3ee);color:#fff}
+.icon:active{transform:scale(.88)}
+main h1,.group-title{letter-spacing:-.02em}
+
+/* home */
+.nx{height:100dvh;overflow-y:auto;scroll-behavior:smooth;padding:0 max(1.1rem,calc((100% - 68rem)/2))}
+.nx-nav{position:sticky;top:.6rem;z-index:5;display:flex;align-items:center;gap:1.4rem;margin-top:.6rem;padding:.55rem .6rem .55rem 1rem;border:1px solid var(--line);border-radius:999px;backdrop-filter:blur(20px)}
+.nx-nav b{display:flex;gap:.5rem;align-items:center;margin-right:auto}.nx-nav img{width:1.8rem;border-radius:.5rem}
+.nx-hero{text-align:center;padding:5rem 0 2rem}.nx-hero>*{animation:rise .7s ease-out backwards}
+.nx-tag{display:inline-block;padding:.35rem 1rem;border:1px solid var(--line);border-radius:999px}
+.nx h1{font-size:clamp(3rem,11vw,7.5rem);font-weight:800;line-height:.98;margin:1.2rem 0;animation-delay:.1s}
+.nx h1 em{display:block;font-style:normal;background:linear-gradient(90deg,var(--brand),#8b5cf6,#22d3ee,var(--brand));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 7s linear infinite}
+.nx-cta{display:flex;justify-content:center;flex-wrap:wrap;gap:.8rem;margin-top:1.8rem;animation-delay:.25s}.nx-cta>*{padding:.85rem 1.7rem}
+.nx-chat{display:flex;flex-direction:column;gap:.7rem;max-width:26rem;margin:3.5rem auto 0;text-align:left}
+.nx-chat p{align-self:flex-start;padding:.75rem 1.1rem;border-radius:1.4rem 1.4rem 1.4rem .3rem;background:var(--soft);border:1px solid var(--line);animation:rise .5s ease-out .6s backwards}
+.nx-chat p.me{align-self:flex-end;border-radius:1.4rem 1.4rem .3rem 1.4rem;background:linear-gradient(120deg,var(--brand),#8b5cf6);color:#fff}
+.nx-chat p:nth-child(2){animation-delay:1.2s}.nx-chat p:nth-child(3){animation-delay:1.8s}.nx-chat p:nth-child(4){animation-delay:2.4s}
+.nx section{scroll-margin-top:5rem}.nx h2{font-size:clamp(1.8rem,5vw,3rem);font-weight:800;text-align:center;margin:5rem 0 2rem}
+.nx-grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}
+.nx article{--x:50%;--y:-20%;padding:1.8rem;border-radius:1.8rem;border:1px solid var(--line);background:radial-gradient(18rem at var(--x) var(--y),color-mix(in srgb,var(--brand) 25%,transparent),transparent),var(--soft);transition:transform .25s}
+.nx article:hover{transform:translateY(-6px)}.nx h3{font-size:1.3rem;font-weight:700;margin-bottom:.4rem}
+.nx details{max-width:44rem;margin:.7rem auto;padding:1rem 1.3rem;border:1px solid var(--line);border-radius:1.2rem;background:var(--soft)}.nx summary{cursor:pointer;font-weight:600}.nx details p{margin-top:.6rem}
+.nx footer{display:flex;flex-wrap:wrap;justify-content:center;gap:1.5rem;padding:4rem 0 2rem}
+@media(max-width:600px){.nx-nav a[href^="#"]{display:none}.nx-hero{padding-top:3rem}}
+@supports (animation-timeline:view()){.nx article,.nx details{animation:rise linear backwards;animation-timeline:view();animation-range:entry 0% entry 60%}}
+@media(prefers-reduced-motion:reduce){.aurora i,.glass,.btn,.bubble,.nx *{animation:none!important;transition:none!important}}
