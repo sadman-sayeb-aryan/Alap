@@ -1,5 +1,6 @@
 "use client";
 import AdminLink from "../admin/AdminLink";
+import { toast } from "../Toast";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db } from "../lib";
@@ -349,7 +350,7 @@ export default function Chat() {
     const gone = msgs.find(m => m.id === id), path = gone?.file_path;
     const { error } = await db.from("messages").delete().eq("id", id);
     if (error) return setErr(error.message);
-    setMsgs(x => x.filter(m => m.id !== id)); load(); forgetDirect(gone?.file_type);
+    setMsgs(x => x.filter(m => m.id !== id)); load(); forgetDirect(gone?.file_type); toast("Message deleted");
     if (path) { const f = await db.storage.from("media").remove([path]); urls.delete(path); if (f.error || !f.data.length) setErr("Message deleted, but its file could not be removed"); }
   }
   async function saveProfile(e: React.FormEvent<HTMLFormElement>) {
@@ -365,7 +366,7 @@ export default function Chat() {
     const { error } = await db.from("profiles").update(next).eq("id", me);
     if (error) return setErr(error.message);
     if (photo.size && profile?.avatar) await db.storage.from("avatars").remove([profile.avatar]);
-    setProfile({ username: myName, ...next }); setEditing(false); load();
+    setProfile({ username: myName, ...next }); setEditing(false); load(); toast("Profile saved");
   }
   const subscription = async () => (await navigator.serviceWorker?.getRegistration("/Alap/"))?.pushManager?.getSubscription();
   async function dropPush() {
@@ -459,7 +460,7 @@ export default function Chat() {
   async function invite() {
     const url = `${location.origin}/Alap/chat/?add=${myName}`;
     if (navigator.share) navigator.share({ title: "Add me on Alap", url }).catch(() => {});
-    else { await navigator.clipboard.writeText(url); setErr("Invite link copied"); }
+    else { await navigator.clipboard.writeText(url); toast("Invite link copied"); }
   }
   async function poll() {
     const p = (await ask({ title: "New poll", fields: ["Question", "Choice 1", "Choice 2", "Choice 3 (optional)", "Choice 4 (optional)"], required: 3, ok: "Create poll" }))?.filter(Boolean);

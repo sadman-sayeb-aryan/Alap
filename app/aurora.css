@@ -88,3 +88,24 @@ body,.field,.btn,.chip{font-family:"Bricolage Grotesque","Hind Siliguri",system-
 .callscreen .avatar{box-shadow:0 0 0 .7rem #34d39922,0 0 0 1.6rem #34d39911}
 @media(max-width:767px){.app .bubble{max-width:90%}.app aside>nav{background:var(--surface)}.app section>form .icon{width:2.25rem;height:2.25rem}}
 @media(prefers-reduced-motion:reduce){.app aside .row,.reacts span,.empty-orb{animation:none}}
+
+/* page transitions and toasts */
+.page-in{animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0}}
+.toast-area{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 1rem);z-index:90;display:flex;justify-content:center;pointer-events:none}
+.toast{padding:.65rem 1.2rem;border-radius:999px;background:var(--brand);color:var(--on);font-weight:700;box-shadow:0 12px 30px -10px #000a;animation:rise .25s ease-out}
+/* profile, settings and chat details */
+.hero{padding:1.2rem 1rem;border-radius:1.4rem;background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 18%,transparent),transparent)}
+.hero .big .avatar{box-shadow:0 0 0 .25rem var(--surface),0 0 0 .4rem var(--brand)}
+.group-title{color:var(--brand)}
+.card{min-height:3.5rem}
+[aria-checked=true] .switch{background:var(--glow2)}
+.logout{border:1px solid var(--line);background:var(--soft)}
+.logout:hover{border-color:#e11d48}
+.sheet.panel{background:var(--card)}
+/* media viewer */
+.media-view{background:#050a08f7;animation:fade .25s ease-out}
+.media-view :is(img,video){border-radius:1rem;animation:rise .3s ease-out}
+.media-bar{align-items:center;background:linear-gradient(#000c,transparent)}
+.video-tile{border-radius:1.2rem;overflow:hidden;border:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.page-in,.toast,.media-view,.media-view :is(img,video){animation:none}}
