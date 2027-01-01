@@ -1,16 +1,16 @@
 /* Aurora design, loaded last. Colours follow the chosen theme. */
 .aurora{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.aurora i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;opacity:.32;background:radial-gradient(closest-side,var(--brand),transparent);animation:drift 22s ease-in-out infinite alternate;will-change:transform}
+.aurora i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;opacity:.16;background:radial-gradient(closest-side,var(--brand),transparent);animation:drift 22s ease-in-out infinite alternate;will-change:transform}
 .aurora i:nth-child(1){top:-25vmax;left:-15vmax}
-.aurora i:nth-child(2){top:10vh;right:-30vmax;background:radial-gradient(closest-side,#8b5cf6,transparent);animation-duration:28s}
-.aurora i:nth-child(3){bottom:-35vmax;left:20vw;background:radial-gradient(closest-side,#22d3ee,transparent);animation-duration:34s}
+.aurora i:nth-child(2){top:10vh;right:-30vmax;background:radial-gradient(closest-side,var(--glow2),transparent);animation-duration:28s}
+.aurora i:nth-child(3){bottom:-35vmax;left:20vw;background:radial-gradient(closest-side,var(--glow),transparent);animation-duration:34s}
 @keyframes drift{to{transform:translate(12vmax,8vmax) scale(1.25)}}
 @keyframes rise{from{opacity:0;transform:translateY(28px)}}
 @keyframes shine{to{background-position:200% 0}}
 
 /* shared pieces: auth, chat, admin, privacy */
 .glass,.sheet.panel{border-radius:1.8rem;border:1px solid var(--line);backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 30px 80px -35px #000c,inset 0 1px #ffffff1f;animation:rise .5s ease-out backwards}
-.btn{border-radius:999px;background:linear-gradient(120deg,var(--brand),#8b5cf6,var(--brand));background-size:200% 100%;color:#fff;box-shadow:0 10px 30px -10px var(--brand);animation:shine 6s linear infinite}
+.btn{border-radius:999px;background:linear-gradient(120deg,var(--brand),var(--glow2),var(--brand));background-size:200% 100%;color:var(--on);box-shadow:0 10px 30px -10px var(--brand);}
 .btn:hover{transform:translateY(-2px)}
 .field{border-radius:1rem}
 .card,.soft.rounded-xl{border-radius:1.2rem;border:1px solid var(--line);transition:transform .2s,border-color .2s}
@@ -20,7 +20,7 @@
 .app .row.current{background:linear-gradient(90deg,color-mix(in srgb,var(--brand) 28%,transparent),transparent)}
 .bubble{border-radius:1.35rem;animation:rise .3s ease-out backwards}
 .app .bubble.own{box-shadow:0 10px 24px -16px var(--brand)}
-.avatar{background:linear-gradient(135deg,var(--brand),#8b5cf6 55%,#22d3ee);color:#fff}
+.avatar{background:linear-gradient(135deg,var(--brand),var(--glow2) 55%,var(--glow));color:var(--on)}
 .icon:active{transform:scale(.88)}
 main h1,.group-title{letter-spacing:-.02em}
 
@@ -31,11 +31,11 @@ main h1,.group-title{letter-spacing:-.02em}
 .nx-hero{text-align:center;padding:5rem 0 2rem}.nx-hero>*{animation:rise .7s ease-out backwards}
 .nx-tag{display:inline-block;padding:.35rem 1rem;border:1px solid var(--line);border-radius:999px}
 .nx h1{font-size:clamp(3rem,11vw,7.5rem);font-weight:800;line-height:.98;margin:1.2rem 0;animation-delay:.1s}
-.nx h1 em{display:block;font-style:normal;background:linear-gradient(90deg,var(--brand),#8b5cf6,#22d3ee,var(--brand));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 7s linear infinite}
+.nx h1 em{display:block;font-style:normal;background:linear-gradient(90deg,var(--brand),var(--glow2),var(--glow),var(--brand));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 7s linear infinite}
 .nx-cta{display:flex;justify-content:center;flex-wrap:wrap;gap:.8rem;margin-top:1.8rem;animation-delay:.25s}.nx-cta>*{padding:.85rem 1.7rem}
 .nx-chat{display:flex;flex-direction:column;gap:.7rem;max-width:26rem;margin:3.5rem auto 0;text-align:left}
 .nx-chat p{align-self:flex-start;padding:.75rem 1.1rem;border-radius:1.4rem 1.4rem 1.4rem .3rem;background:var(--soft);border:1px solid var(--line);animation:rise .5s ease-out .6s backwards}
-.nx-chat p.me{align-self:flex-end;border-radius:1.4rem 1.4rem .3rem 1.4rem;background:linear-gradient(120deg,var(--brand),#8b5cf6);color:#fff}
+.nx-chat p.me{align-self:flex-end;border-radius:1.4rem 1.4rem .3rem 1.4rem;background:linear-gradient(120deg,var(--brand),var(--glow2));color:var(--on)}
 .nx-chat p:nth-child(2){animation-delay:1.2s}.nx-chat p:nth-child(3){animation-delay:1.8s}.nx-chat p:nth-child(4){animation-delay:2.4s}
 .nx section{scroll-margin-top:5rem}.nx h2{font-size:clamp(1.8rem,5vw,3rem);font-weight:800;text-align:center;margin:5rem 0 2rem}
 .nx-grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}
@@ -46,3 +46,18 @@ main h1,.group-title{letter-spacing:-.02em}
 @media(max-width:600px){.nx-nav a[href^="#"]{display:none}.nx-hero{padding-top:3rem}}
 @supports (animation-timeline:view()){.nx article,.nx details{animation:rise linear backwards;animation-timeline:view();animation-range:entry 0% entry 60%}}
 @media(prefers-reduced-motion:reduce){.aurora i,.glass,.btn,.bubble,.nx *{animation:none!important;transition:none!important}}
+
+/* Alap emerald design tokens */
+body,body[data-theme]{--brand:#34d399;--glow:#6ee7b7;--glow2:#10b981;--on:#04231a;--out:#0f5c44;--card:rgba(18,26,23,.9);--soft:rgba(190,230,212,.07);--line:rgba(190,230,212,.13);--ink:#f1f7f3;--muted:#9fb3a9;--surface:#131b18;--char:#0c110f;--forest:#14382c;--mint:#c9ecdb;background:radial-gradient(at 10% 0,#0f3d2e66,transparent 55%),#0c110f;color:var(--ink)}
+html[data-mode=light] body,html[data-mode=light] body[data-theme]{--brand:#047857;--glow:#059669;--glow2:#065f46;--on:#fff;--out:#047857;--card:rgba(255,255,255,.94);--soft:rgba(16,70,50,.065);--line:rgba(16,70,50,.14);--ink:#10201a;--muted:#4d6258;--surface:#fff;--char:#f5f8f4;--forest:#dcefe4;--mint:#14532d;background:radial-gradient(at 10% 0,#a7f3d055,transparent 55%),#f5f8f4}
+body,.field,.btn,.chip{font-family:"Bricolage Grotesque","Hind Siliguri",system-ui,sans-serif}
+.field{background:var(--soft)}
+.app .bubble.own{background:var(--out);color:#fff}
+.skeleton{height:4.5rem;border-radius:1.2rem;background:linear-gradient(90deg,var(--soft),var(--line),var(--soft));background-size:200% 100%;animation:shine 1.4s linear infinite}
+/* admin */
+.tabs{display:flex;gap:.3rem;padding:.3rem;border-radius:999px;background:var(--soft);overflow-x:auto}
+.tabs button{flex:1;padding:.5rem .9rem;border-radius:999px;font-weight:600;white-space:nowrap;transition:background .2s}
+.tabs button[aria-current=page]{background:var(--brand);color:var(--on)}
+.stat{padding:1.1rem;border-radius:1.2rem;border:1px solid var(--line);background:var(--soft);animation:rise .4s ease-out backwards}
+.stat b{display:block;font-size:2.2rem;color:var(--brand)}
+@media(prefers-reduced-motion:reduce){.skeleton,.stat{animation:none}}
